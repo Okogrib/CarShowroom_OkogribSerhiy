@@ -41,7 +41,7 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "2":
-                        Console.WriteLine("Додавання запису автомобіля буде додано у наступному кроці.");
+                        AddCar(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
                         Pause();
                         break;
                     case "3": ShowAbout(); Pause(); break;
@@ -100,7 +100,7 @@ namespace CarShowroom_Okogrib
         static void ShowMenu()
         {
             Console.WriteLine("АВТОСАЛОН");
-            Console.WriteLine("1. Показати всі автомобілі (таблиця)");
+            Console.WriteLine("1. Показати всі автомобілі");
             Console.WriteLine("2. Додати новий автомобіль");
             Console.WriteLine("3. Про програму");
             Console.WriteLine("4. Таблиця вартості авто залежно від пробігу");
@@ -112,6 +112,78 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("10. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static void AddCar(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count, ref int nextId, int capacity)
+        {
+            if (count == capacity)
+            {
+                Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
+                return;
+            }
+
+            Console.WriteLine("ДОДАВАННЯ НОВОГО АВТОМОБІЛЯ");
+           
+            string vin = ReadText("VIN-код (наприклад, WBA123456789): ");
+            string brand = ReadText("Марка авто (наприклад, BMW, Toyota, Audi): ");
+            int modelCode = ReadInt("Код моделі з довідника (від 1 до 99): ", 1, 99);
+            int year = ReadInt("Рік випуску (від 1990 до 2026): ", 1990, 2026);
+            int mileage = ReadInt("Пробіг у тис. км (від 0 до 1000): ", 0, 1000);
+            string color = ReadText("Колір кузова: ");
+            double price = ReadDouble("Ціна в тис. $ (від 1 до 500): ", 1, 500);
+            bool sold = ReadBool("Чи проданий автомобіль? (так/ні): ");
+
+            ids[count] = nextId;
+            vins[count] = vin;
+            brands[count] = brand;
+            modelCodes[count] = modelCode;
+            years[count] = year;
+            mileages[count] = mileage;
+            colors[count] = color;
+            prices[count] = price;
+            isSold[count] = sold;
+
+            count++;
+            nextId++;
+
+            Console.WriteLine($"\nУспішно додано автомобіль №{ids[count - 1]}.");
+        }
+        static string ReadText(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (!string.IsNullOrWhiteSpace(input))
+                {
+                    return input.Trim();
+                }
+                Console.WriteLine("Помилка! Поле не може бути порожнім.");
+            }
+        }
+        static bool ReadBool(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string input = Console.ReadLine();
+                if (input != null)
+                {
+                    string normalized = input.Trim().ToLower();
+                    if (normalized == "так" || normalized == "yes" || normalized == "1")
+                    {
+                        return true;
+                    }
+                    if (normalized == "ні" || normalized == "no" || normalized == "0")
+                    {
+                        return false;
+                    }
+                }
+                Console.WriteLine("Помилка! Введіть «так» або «ні».");
+            }
         }
 
         static void TryChangeValueType(int mileage)
