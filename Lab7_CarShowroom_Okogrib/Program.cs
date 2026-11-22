@@ -9,9 +9,24 @@ namespace CarShowroom_Okogrib
         {
             Console.OutputEncoding = Encoding.UTF8;
             bool running = true;
+
             const int capacity = 100;
             double[] carPrices = new double[capacity];
             int count = 0;
+
+            const int Capacity = 100;
+            int[] ids = new int[Capacity];
+            string[] vins = new string[Capacity];
+            string[] brands = new string[Capacity];
+            int[] modelCodes = new int[Capacity];
+            int[] years = new int[Capacity];
+            int[] mileages = new int[Capacity];
+            string[] colors = new string[Capacity];
+            double[] prices = new double[Capacity];
+            bool[] isSold = new bool[Capacity];
+
+            int carsCount = 0;
+            int nextId = 1;
 
             while (running)
             {
@@ -21,20 +36,28 @@ namespace CarShowroom_Okogrib
 
                 switch (choice)
                 {
-                    case "1": ShowAbout(); Pause(); break;
-                    case "2": ShowCostTable(); Pause(); break;
-                    case "3": ShowWorkloadTable(); Pause(); break;
-                    case "4":
+                    case "1":
+                        Console.WriteLine("Виведення таблиці автомобілів буде додано у наступному кроці.");
+                        Pause();
+                        break;
+                    case "2":
+                        Console.WriteLine("Додавання запису автомобіля буде додано у наступному кроці.");
+                        Pause();
+                        break;
+                    case "3": ShowAbout(); Pause(); break;
+                    case "4": ShowCostTable(); Pause(); break;
+                    case "5": ShowWorkloadTable(); Pause(); break;
+                    case "6":
                         double newPrice = ReadDouble("Введіть ціну автомобіля (тис. $, від 1 до 500): ", 1, 500);
                         AddPrice(carPrices, ref count, newPrice, capacity);
                         Console.WriteLine($"Кількість записів у масиві після виклику: {count}");
                         Pause();
                         break;
-                    case "5":
+                    case "7":
                         PrintPricesTable(carPrices, count);
                         Pause();
                         break;
-                    case "6":
+                    case "8":
                         if (count == 0)
                         {
                             Console.WriteLine("База порожня. Немає елементів для видалення.");
@@ -47,7 +70,7 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
-                    case "7":
+                    case "9":
                         if (count == 0)
                         {
                             Console.WriteLine("База порожня. Неможливо порахувати статистику.");
@@ -64,7 +87,7 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
-                    case "8":
+                    case "10":
                         RunTypesExperiment();
                         Pause();
                         break;
@@ -77,22 +100,26 @@ namespace CarShowroom_Okogrib
         static void ShowMenu()
         {
             Console.WriteLine("АВТОСАЛОН");
-            Console.WriteLine("1. Про програму");
-            Console.WriteLine("2. Таблиця вартості авто залежно від пробігу");
-            Console.WriteLine("3. Зведена таблиця наявності та продажу машин");
-            Console.WriteLine("4. Додати ціну автомобіля до бази");
-            Console.WriteLine("5. Показати список цін автомобілів");
-            Console.WriteLine("6. Видалити ціну за номером");
-            Console.WriteLine("7. Показати статистику та найдорожче авто");
-            Console.WriteLine("8. Дослід: передавання за значенням та посиланням");
+            Console.WriteLine("1. Показати всі автомобілі (таблиця)");
+            Console.WriteLine("2. Додати новий автомобіль");
+            Console.WriteLine("3. Про програму");
+            Console.WriteLine("4. Таблиця вартості авто залежно від пробігу");
+            Console.WriteLine("5. Зведена таблиця наявності та продажу машин");
+            Console.WriteLine("6. Додати ціну автомобіля до бази");
+            Console.WriteLine("7. Показати список цін автомобілів");
+            Console.WriteLine("8. Видалити ціну за номером");
+            Console.WriteLine("9. Показати статистику та найдорожче авто");
+            Console.WriteLine("10. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
         }
+
         static void TryChangeValueType(int mileage)
         {
             mileage += 50000;
             Console.WriteLine($"  [Усередині TryChangeValueType] пробіг = {mileage}");
         }
+
         static void ChangeReferenceElement(double[] prices)
         {
             prices[0] += 10.0;
@@ -115,6 +142,7 @@ namespace CarShowroom_Okogrib
             ChangeReferenceElement(testPrices);
             Console.WriteLine($"  Після виклику методу: testPrices[0] = {testPrices[0]:F2}");
         }
+
         static void AddPrice(double[] values, ref int count, double newValue, int capacity)
         {
             if (count == capacity)
@@ -144,6 +172,7 @@ namespace CarShowroom_Okogrib
             count--;
             Console.WriteLine($"Запис №{index + 1} успішно видалено.");
         }
+
         static void PrintPricesTable(double[] values, int count)
         {
             if (count == 0)
@@ -161,6 +190,7 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine($"{i + 1,5} | {values[i],15:F2}");
             }
         }
+
         static void FindMaxPrice(double[] values, int count, out double maxValue, out int maxNumber)
         {
             if (count <= 0)
@@ -182,6 +212,7 @@ namespace CarShowroom_Okogrib
                 }
             }
         }
+
         static void CalculateStatistics(double[] values, int count, out double sum, out double average)
         {
             sum = 0;
