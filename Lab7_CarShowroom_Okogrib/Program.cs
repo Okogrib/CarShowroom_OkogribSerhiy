@@ -44,20 +44,24 @@ namespace CarShowroom_Okogrib
                         AddCar(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
                         Pause();
                         break;
-                    case "3": ShowAbout(); Pause(); break;
-                    case "4": ShowCostTable(); Pause(); break;
-                    case "5": ShowWorkloadTable(); Pause(); break;
-                    case "6":
+                    case "3":
+                        SeedSampleCars(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
+                        Pause();
+                        break;
+                    case "4": ShowAbout(); Pause(); break;
+                    case "5": ShowCostTable(); Pause(); break;
+                    case "6": ShowWorkloadTable(); Pause(); break;
+                    case "7":
                         double newPrice = ReadDouble("Введіть ціну автомобіля (тис. $, від 1 до 500): ", 1, 500);
                         AddPrice(carPrices, ref count, newPrice, capacity);
                         Console.WriteLine($"Кількість записів у масиві після виклику: {count}");
                         Pause();
                         break;
-                    case "7":
+                    case "8":
                         PrintPricesTable(carPrices, count);
                         Pause();
                         break;
-                    case "8":
+                    case "9":
                         if (count == 0)
                         {
                             Console.WriteLine("База порожня. Немає елементів для видалення.");
@@ -70,7 +74,7 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
-                    case "9":
+                    case "10":
                         if (count == 0)
                         {
                             Console.WriteLine("База порожня. Неможливо порахувати статистику.");
@@ -87,7 +91,7 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
-                    case "10":
+                    case "11":
                         RunTypesExperiment();
                         Pause();
                         break;
@@ -102,16 +106,58 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("АВТОСАЛОН");
             Console.WriteLine("1. Показати всі автомобілі");
             Console.WriteLine("2. Додати новий автомобіль");
-            Console.WriteLine("3. Про програму");
-            Console.WriteLine("4. Таблиця вартості авто залежно від пробігу");
-            Console.WriteLine("5. Зведена таблиця наявності та продажу машин");
-            Console.WriteLine("6. Додати ціну автомобіля до бази");
-            Console.WriteLine("7. Показати список цін автомобілів");
-            Console.WriteLine("8. Видалити ціну за номером");
-            Console.WriteLine("9. Показати статистику та найдорожче авто");
-            Console.WriteLine("10. Дослід: передавання за значенням та посиланням");
+            Console.WriteLine("3. Заповнити базу тестовими даними");
+            Console.WriteLine("4. Про програму");
+            Console.WriteLine("5. Таблиця вартості авто залежно від пробігу");
+            Console.WriteLine("6. Зведена таблиця наявності та продажу машин");
+            Console.WriteLine("7. Додати ціну автомобіля до бази");
+            Console.WriteLine("8. Показати список цін автомобілів");
+            Console.WriteLine("9. Видалити ціну за номером");
+            Console.WriteLine("10. Показати статистику та найдорожче авто");
+            Console.WriteLine("11. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static void SeedSampleCars(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count, ref int nextId, int capacity)
+        {
+            string[] sampleVins = { "WBA3A5C51DF102938", "JTDKB20U893481204", "WAUZZZ8K9DA194821", "1HGCM82633A004352", "WDD2050401R112233", "5YJ3E1EA7JF049182" };
+            string[] sampleBrands = { "BMW", "Toyota", "Audi", "Honda", "Mercedes", "Tesla" };
+            int[] sampleModels = { 12, 5, 8, 3, 15, 21 };
+            int[] sampleYears = { 2021, 2019, 2022, 2018, 2023, 2024 };
+            int[] sampleMileages = { 45, 78, 30, 112, 18, 9 };
+            string[] sampleColors = { "Чорний", "Білий", "Сірий", "Синій", "Сріблястий", "Червоний" };
+            double[] samplePrices = { 34.50, 21.00, 38.20, 16.80, 46.00, 41.50 };
+            bool[] sampleSold = { true, false, true, false, true, false };
+
+            int added = 0;
+            for (int i = 0; i < sampleVins.Length; i++)
+            {
+                if (count == capacity)
+                {
+                    Console.WriteLine("Сховище заповнене! Додано лише частину тестових записів.");
+                    break;
+                }
+
+                ids[count] = nextId;
+                vins[count] = sampleVins[i];
+                brands[count] = sampleBrands[i];
+                modelCodes[count] = sampleModels[i];
+                years[count] = sampleYears[i];
+                mileages[count] = sampleMileages[i];
+                colors[count] = sampleColors[i];
+                prices[count] = samplePrices[i];
+                isSold[count] = sampleSold[i];
+
+                count++;
+                nextId++;
+                added++;
+            }
+
+            Console.WriteLine($"Успішно додано тестових записів: {added}. Загалом у базі: {count}.");
         }
 
         static void PrintCarsTable(
