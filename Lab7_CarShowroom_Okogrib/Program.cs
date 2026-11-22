@@ -119,6 +119,103 @@ namespace CarShowroom_Okogrib
             Console.Write("Оберіть пункт меню: ");
         }
 
+        static double CalculateAveragePrice(double[] prices, int count)
+        {
+            if (count <= 0)
+            {
+                return 0;
+            }
+
+            double sum = 0;
+            for (int i = 0; i < count; i++)
+            {
+                sum += prices[i];
+            }
+
+            return sum / count;
+        }
+
+        static int CountSoldCars(bool[] isSold, int count)
+        {
+            int soldCount = 0;
+            for (int i = 0; i < count; i++)
+            {
+                if (isSold[i])
+                {
+                    soldCount++;
+                }
+            }
+            return soldCount;
+        }
+
+        static void PrintCarsTable(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Записів поки немає.");
+                return;
+            }
+
+            Console.WriteLine("КАТАЛОГ АВТОМОБІЛІВ АВТОСАЛОНУ");
+            Console.WriteLine($"{"№",4} | {"VIN",-18} | {"Марка",-12} | {"Модель",6} | {"Рік",5} | {"Пробіг",7} | {"Колір",-11} | {"Ціна,$",8} | {"Продано",7}");
+            Console.WriteLine(new string('-', 98));
+
+            for (int i = 0; i < count; i++)
+            {
+                string soldMark = isSold[i] ? "так" : "ні";
+                Console.WriteLine($"{ids[i],4} | {vins[i],-18} | {brands[i],-12} | {modelCodes[i],6} | {years[i],5} | {mileages[i],7} | {colors[i],-11} | {prices[i],8:F2} | {soldMark,7}");
+            }
+
+            Console.WriteLine(new string('-', 98));
+
+            double averagePrice = CalculateAveragePrice(prices, count);
+            int soldCars = CountSoldCars(isSold, count);
+
+            Console.WriteLine($"Записів: {count}.");
+            Console.WriteLine($"Середня ціна автомобіля: {averagePrice:F2} тис. $");
+            Console.WriteLine($"Кількість проданих авто: {soldCars} шт.");
+        }
+
+        static void AddCar(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count, ref int nextId, int capacity)
+        {
+            if (count == capacity)
+            {
+                Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
+                return;
+            }
+
+            Console.WriteLine("ДОДАВАННЯ НОВОГО АВТОМОБІЛЯ");
+            string vin = ReadText("VIN-код (наприклад, WBA123456789): ");
+            string brand = ReadText("Марка авто (наприклад, BMW, Toyota, Audi): ");
+            int modelCode = ReadInt("Код моделі з довідника (від 1 до 99): ", 1, 99);
+            int year = ReadInt("Рік випуску (від 1990 до 2026): ", 1990, 2026);
+            int mileage = ReadInt("Пробіг у тис. км (від 0 до 1000): ", 0, 1000);
+            string color = ReadText("Колір кузова: ");
+            double price = ReadDouble("Ціна в тис. $ (від 1 до 500): ", 1, 500);
+            bool sold = ReadBool("Чи проданий автомобіль? (так/ні): ");
+
+            ids[count] = nextId;
+            vins[count] = vin;
+            brands[count] = brand;
+            modelCodes[count] = modelCode;
+            years[count] = year;
+            mileages[count] = mileage;
+            colors[count] = color;
+            prices[count] = price;
+            isSold[count] = sold;
+
+            count++;
+            nextId++;
+
+            Console.WriteLine($"\nУспішно додано автомобіль №{ids[count - 1]}.");
+        }
+
         static void SeedSampleCars(
             int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
@@ -160,67 +257,6 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"Успішно додано тестових записів: {added}. Загалом у базі: {count}.");
         }
 
-        static void PrintCarsTable(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
-            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            int count)
-        {
-            if (count == 0)
-            {
-                Console.WriteLine("Записів поки немає.");
-                return;
-            }
-
-            Console.WriteLine("КАТАЛОГ АВТОМОБІЛІВ АВТОСАЛОНУ");
-            Console.WriteLine($"{"№",4} | {"VIN",-18} | {"Марка",-12} | {"Модель",6} | {"Рік",5} | {"Пробіг",7} | {"Колір",-11} | {"Ціна,$",8} | {"Продано",7}");
-            Console.WriteLine(new string('-', 98));
-
-            for (int i = 0; i < count; i++)
-            {
-                string soldMark = isSold[i] ? "так" : "ні";
-                Console.WriteLine($"{ids[i],4} | {vins[i],-18} | {brands[i],-12} | {modelCodes[i],6} | {years[i],5} | {mileages[i],7} | {colors[i],-11} | {prices[i],8:F2} | {soldMark,7}");
-            }
-
-            Console.WriteLine(new string('-', 98));
-            Console.WriteLine($"Записів: {count}.");
-        }
-
-        static void AddCar(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
-            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            ref int count, ref int nextId, int capacity)
-        {
-            if (count == capacity)
-            {
-                Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
-                return;
-            }
-
-            Console.WriteLine("ДОДАВАННЯ НОВОГО АВТОМОБІЛЯ");
-            string vin = ReadText("VIN-код (наприклад, WBA123456789): ");
-            string brand = ReadText("Марка авто (наприклад, BMW, Toyota, Audi): ");
-            int modelCode = ReadInt("Код моделі з довідника (від 1 до 99): ", 1, 99);
-            int year = ReadInt("Рік випуску (від 1990 до 2026): ", 1990, 2026);
-            int mileage = ReadInt("Пробіг у тис. км (від 0 до 1000): ", 0, 1000);
-            string color = ReadText("Колір кузова: ");
-            double price = ReadDouble("Ціна в тис. $ (від 1 до 500): ", 1, 500);
-            bool sold = ReadBool("Чи проданий автомобіль? (так/ні): ");
-
-            ids[count] = nextId;
-            vins[count] = vin;
-            brands[count] = brand;
-            modelCodes[count] = modelCode;
-            years[count] = year;
-            mileages[count] = mileage;
-            colors[count] = color;
-            prices[count] = price;
-            isSold[count] = sold;
-
-            count++;
-            nextId++;
-
-            Console.WriteLine($"\nУспішно додано автомобіль №{ids[count - 1]}.");
-        }
         static string ReadText(string prompt)
         {
             while (true)
