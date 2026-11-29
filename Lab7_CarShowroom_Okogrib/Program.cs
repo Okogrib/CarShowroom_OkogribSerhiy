@@ -45,23 +45,43 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "3":
+                        SearchByBrandSubstring(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        Pause();
+                        break;
+                    case "4":
+                        SearchByPriceRange(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        Pause();
+                        break;
+                    case "5":
+                        Console.WriteLine("Зміна запису за номером буде додана в наступному коміті.");
+                        Pause();
+                        break;
+                    case "6":
+                        Console.WriteLine("Видалення запису за номером буде додане в наступному коміті.");
+                        Pause();
+                        break;
+                    case "7":
+                        Console.WriteLine("Підсумки за один прохід будуть додані в наступному коміті.");
+                        Pause();
+                        break;
+                    case "8":
                         SeedSampleCars(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
                         Pause();
                         break;
-                    case "4": ShowAbout(); Pause(); break;
-                    case "5": ShowCostTable(); Pause(); break;
-                    case "6": ShowWorkloadTable(); Pause(); break;
-                    case "7":
+                    case "9": ShowAbout(); Pause(); break;
+                    case "10": ShowCostTable(); Pause(); break;
+                    case "11": ShowWorkloadTable(); Pause(); break;
+                    case "12":
                         double newPrice = ReadDouble("Введіть ціну автомобіля (тис. $, від 1 до 500): ", 1, 500);
                         AddPrice(carPrices, ref count, newPrice, capacity);
                         Console.WriteLine($"Кількість записів у масиві після виклику: {count}");
                         Pause();
                         break;
-                    case "8":
+                    case "13":
                         PrintPricesTable(carPrices, count);
                         Pause();
                         break;
-                    case "9":
+                    case "14":
                         if (count == 0)
                         {
                             Console.WriteLine("База порожня. Немає елементів для видалення.");
@@ -74,7 +94,7 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
-                    case "10":
+                    case "15":
                         if (count == 0)
                         {
                             Console.WriteLine("База порожня. Неможливо порахувати статистику.");
@@ -91,7 +111,7 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
-                    case "11":
+                    case "16":
                         RunTypesExperiment();
                         Pause();
                         break;
@@ -106,17 +126,124 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("АВТОСАЛОН");
             Console.WriteLine("1. Показати всі автомобілі");
             Console.WriteLine("2. Додати новий автомобіль");
-            Console.WriteLine("3. Заповнити базу тестовими даними");
-            Console.WriteLine("4. Про програму");
-            Console.WriteLine("5. Таблиця вартості авто залежно від пробігу");
-            Console.WriteLine("6. Зведена таблиця наявності та продажу машин");
-            Console.WriteLine("7. Додати ціну автомобіля до бази");
-            Console.WriteLine("8. Показати список цін автомобілів");
-            Console.WriteLine("9. Видалити ціну за номером");
-            Console.WriteLine("10. Показати статистику та найдорожче авто");
-            Console.WriteLine("11. Дослід: передавання за значенням та посиланням");
+            Console.WriteLine("3. Знайти авто за частиною марки");
+            Console.WriteLine("4. Знайти авто за діапазоном ціни");
+            Console.WriteLine("5. Змінити запис за номером");
+            Console.WriteLine("6. Видалити запис за номером");
+            Console.WriteLine("7. Підсумки (один прохід)");
+            Console.WriteLine("8. Заповнити базу тестовими даними");
+            Console.WriteLine("9. Про програму");
+            Console.WriteLine("10. Таблиця вартості авто залежно від пробігу");
+            Console.WriteLine("11. Зведена таблиця наявності та продажу машин");
+            Console.WriteLine("12. Додати ціну автомобіля до бази");
+            Console.WriteLine("13. Показати список цін автомобілів");
+            Console.WriteLine("14. Видалити ціну за номером");
+            Console.WriteLine("15. Показати статистику та найдорожче авто");
+            Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static void PrintCarsTableHeader()
+        {
+            Console.WriteLine($"{"№",4} | {"VIN",-18} | {"Марка",-12} | {"Модель",6} | {"Рік",5} | {"Пробіг",7} | {"Колір",-11} | {"Ціна,$",8} | {"Продано",7}");
+            Console.WriteLine(new string('-', 98));
+        }
+
+        static void PrintCarRow(int id, string vin, string brand, int modelCode, int year, int mileage, string color, double price, bool sold)
+        {
+            string soldMark = sold ? "так" : "ні";
+            Console.WriteLine($"{id,4} | {vin,-18} | {brand,-12} | {modelCode,6} | {year,5} | {mileage,7} | {color,-11} | {price,8:F2} | {soldMark,7}");
+        }
+
+        static void SearchByBrandSubstring(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            string query = ReadText("Введіть частину назви марки: ");
+            int matches = 0;
+            bool headerPrinted = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (brands[i].Contains(query))
+                {
+                    if (!headerPrinted)
+                    {
+                        Console.WriteLine("РЕЗУЛЬТАТИ ПОШУКУ ЗА МАРКОЮ");
+                        PrintCarsTableHeader();
+                        headerPrinted = true;
+                    }
+                    PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i]);
+                    matches++;
+                }
+            }
+
+            if (matches == 0)
+            {
+                Console.WriteLine($"За запитом \"{query}\" нічого не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine(new string('-', 98));
+                Console.WriteLine($"Знайдено записів: {matches}.");
+            }
+        }
+
+        static void SearchByPriceRange(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            double from = ReadDouble("Нижня межа ціни (тис. $, від 1 до 500): ", 1, 500);
+            double to = ReadDouble("Верхня межа ціни (тис. $, від 1 до 500): ", 1, 500);
+
+            if (from > to)
+            {
+                Console.WriteLine("Помилка: нижня межа не може бути більшою за верхню.");
+                return;
+            }
+
+            int matches = 0;
+            bool headerPrinted = false;
+
+            for (int i = 0; i < count; i++)
+            {
+                if (prices[i] >= from && prices[i] <= to)
+                {
+                    if (!headerPrinted)
+                    {
+                        Console.WriteLine($"АВТОМОБІЛІ З ЦІНОЮ ВІД {from:F2} ДО {to:F2} ТИС. $");
+                        PrintCarsTableHeader();
+                        headerPrinted = true;
+                    }
+                    PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i]);
+                    matches++;
+                }
+            }
+
+            if (matches == 0)
+            {
+                Console.WriteLine($"Автомобілів у діапазоні цін [{from:F2}..{to:F2}] не знайдено.");
+            }
+            else
+            {
+                Console.WriteLine(new string('-', 98));
+                Console.WriteLine($"Знайдено записів: {matches}.");
+            }
         }
 
         static double CalculateAveragePrice(double[] prices, int count)
@@ -160,13 +287,11 @@ namespace CarShowroom_Okogrib
             }
 
             Console.WriteLine("КАТАЛОГ АВТОМОБІЛІВ АВТОСАЛОНУ");
-            Console.WriteLine($"{"№",4} | {"VIN",-18} | {"Марка",-12} | {"Модель",6} | {"Рік",5} | {"Пробіг",7} | {"Колір",-11} | {"Ціна,$",8} | {"Продано",7}");
-            Console.WriteLine(new string('-', 98));
+            PrintCarsTableHeader();
 
             for (int i = 0; i < count; i++)
             {
-                string soldMark = isSold[i] ? "так" : "ні";
-                Console.WriteLine($"{ids[i],4} | {vins[i],-18} | {brands[i],-12} | {modelCodes[i],6} | {years[i],5} | {mileages[i],7} | {colors[i],-11} | {prices[i],8:F2} | {soldMark,7}");
+                PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i]);
             }
 
             Console.WriteLine(new string('-', 98));
