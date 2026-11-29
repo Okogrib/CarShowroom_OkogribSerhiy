@@ -61,7 +61,7 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "7":
-                        Console.WriteLine("Підсумки за один прохід будуть додані в наступному коміті.");
+                        ShowSinglePassSummary(ids, prices, isSold, carsCount);
                         Pause();
                         break;
                     case "8":
@@ -142,6 +142,97 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static void CalculateSinglePassTotals(
+            int[] ids, double[] prices, bool[] isSold, int count,
+            out int recordsCount,
+            out int soldCount,
+            out double soldTotalPrice,
+            out double maxPrice,
+            out int maxId,
+            out double minPrice,
+            out int minId,
+            out double avgPrice)
+        {
+            recordsCount = count;
+            soldCount = 0;
+            soldTotalPrice = 0;
+            maxPrice = 0;
+            maxId = 0;
+            minPrice = 0;
+            minId = 0;
+            avgPrice = 0;
+
+            if (count <= 0)
+            {
+                return;
+            }
+
+            double sum = prices[0];
+            maxPrice = prices[0];
+            maxId = ids[0];
+            minPrice = prices[0];
+            minId = ids[0];
+
+            if (isSold[0])
+            {
+                soldCount++;
+                soldTotalPrice += prices[0];
+            }
+
+            for (int i = 1; i < count; i++)
+            {
+                sum += prices[i];
+
+                if (prices[i] > maxPrice)
+                {
+                    maxPrice = prices[i];
+                    maxId = ids[i];
+                }
+
+                if (prices[i] < minPrice)
+                {
+                    minPrice = prices[i];
+                    minId = ids[i];
+                }
+
+                if (isSold[i])
+                {
+                    soldCount++;
+                    soldTotalPrice += prices[i];
+                }
+            }
+
+            avgPrice = sum / count;
+        }
+
+        static void ShowSinglePassSummary(int[] ids, double[] prices, bool[] isSold, int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє. Немає даних для підрахунку підсумків.");
+                return;
+            }
+
+            CalculateSinglePassTotals(
+                ids, prices, isSold, count,
+                out int recordsCount,
+                out int soldCount,
+                out double soldTotalPrice,
+                out double maxPrice,
+                out int maxId,
+                out double minPrice,
+                out int minId,
+                out double avgPrice);
+
+            Console.WriteLine("ПІДСУМКИ ЗА АВТОМОБІЛЯМИ (ОДИН ПРОХІД)");
+            Console.WriteLine($"Кількість записів: {recordsCount}");
+            Console.WriteLine($"Кількість проданих авто: {soldCount} шт.");
+            Console.WriteLine($"Сума проданих авто: {soldTotalPrice:F2} тис. $");
+            Console.WriteLine($"Найдорожче авто: №{maxId} — {maxPrice:F2} тис. $");
+            Console.WriteLine($"Найдешевше авто: №{minId} — {minPrice:F2} тис. $");
+            Console.WriteLine($"Середня ціна авто: {avgPrice:F2} тис. $");
         }
 
         static void DeleteCarById(
