@@ -229,6 +229,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("ПІДСУМКИ ЗА АВТОМОБІЛЯМИ (ОДИН ПРОХІД)");
             Console.WriteLine($"Кількість записів: {recordsCount}");
             Console.WriteLine($"Кількість проданих авто: {soldCount} шт.");
+            Console.WriteLine($"Кількість авто в наявності: {recordsCount - soldCount} шт.");
             Console.WriteLine($"Сума проданих авто: {soldTotalPrice:F2} тис. $");
             Console.WriteLine($"Найдорожче авто: №{maxId} — {maxPrice:F2} тис. $");
             Console.WriteLine($"Найдешевше авто: №{minId} — {minPrice:F2} тис. $");
