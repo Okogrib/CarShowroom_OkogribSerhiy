@@ -57,7 +57,7 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "6":
-                        Console.WriteLine("Видалення запису за номером буде додане в наступному коміті.");
+                        DeleteCarById(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount);
                         Pause();
                         break;
                     case "7":
@@ -142,6 +142,50 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static void DeleteCarById(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Номер запису для видалення: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису №{id} немає.");
+                return;
+            }
+
+            Console.Write($"Справді видалити запис №{id} ({brands[index]}, {vins[index]})? (так/ні): ");
+            string confirm = Console.ReadLine();
+            if (confirm == null || confirm.Trim().ToLower() != "так")
+            {
+                Console.WriteLine("Скасовано.");
+                return;
+            }
+
+            for (int i = index; i < count - 1; i++)
+            {
+                ids[i] = ids[i + 1];
+                vins[i] = vins[i + 1];
+                brands[i] = brands[i + 1];
+                modelCodes[i] = modelCodes[i + 1];
+                years[i] = years[i + 1];
+                mileages[i] = mileages[i + 1];
+                colors[i] = colors[i + 1];
+                prices[i] = prices[i + 1];
+                isSold[i] = isSold[i + 1];
+            }
+
+            count--;
+            Console.WriteLine($"Запис №{id} видалено. Лишилося записів: {count}.");
         }
 
         static int FindIndexById(int[] ids, int count, int id)
