@@ -53,7 +53,7 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "5":
-                        Console.WriteLine("Зміна запису за номером буде додана в наступному коміті.");
+                        EditCarById(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
                         Pause();
                         break;
                     case "6":
@@ -142,6 +142,124 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static int FindIndexById(int[] ids, int count, int id)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (ids[i] == id)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        static string ReadOptionalText(string prompt, string currentValue)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                {
+                    return currentValue;
+                }
+                return input.Trim();
+            }
+        }
+
+        static int ReadOptionalInt(string prompt, int currentValue, int min, int max)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                {
+                    return currentValue;
+                }
+                if (int.TryParse(input.Trim(), out int value) && value >= min && value <= max)
+                {
+                    return value;
+                }
+                Console.WriteLine($"Помилка! Введіть ціле число від {min} до {max} або натисніть Enter.");
+            }
+        }
+
+        static double ReadOptionalDouble(string prompt, double currentValue, double min, double max)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue:F2}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                {
+                    return currentValue;
+                }
+                if (double.TryParse(input.Trim(), out double value) && value >= min && value <= max)
+                {
+                    return value;
+                }
+                Console.WriteLine($"Помилка! Введіть число від {min} до {max} або натисніть Enter.");
+            }
+        }
+
+        static bool ReadOptionalBool(string prompt, bool currentValue)
+        {
+            string currentLabel = currentValue ? "так" : "ні";
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentLabel}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                {
+                    return currentValue;
+                }
+                string normalized = input.Trim().ToLower();
+                if (normalized == "так" || normalized == "yes" || normalized == "1")
+                {
+                    return true;
+                }
+                if (normalized == "ні" || normalized == "no" || normalized == "0")
+                {
+                    return false;
+                }
+                Console.WriteLine("Помилка! Введіть «так» або «ні» або натисніть Enter.");
+            }
+        }
+
+        static void EditCarById(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int count)
+        {
+            if (count == 0)
+            {
+                Console.WriteLine("Сховище порожнє.");
+                return;
+            }
+
+            int id = ReadInt("Введіть номер запису для зміни: ", 1, int.MaxValue);
+            int index = FindIndexById(ids, count, id);
+            if (index == -1)
+            {
+                Console.WriteLine($"Запису №{id} немає.");
+                return;
+            }
+
+            Console.WriteLine($"РЕДАГУВАННЯ ЗАПИСУ №{ids[index]} (Enter — залишити поточне значення):");
+            vins[index] = ReadOptionalText("VIN-код", vins[index]);
+            brands[index] = ReadOptionalText("Марка", brands[index]);
+            modelCodes[index] = ReadOptionalInt("Код моделі (1..99)", modelCodes[index], 1, 99);
+            years[index] = ReadOptionalInt("Рік випуску (1990..2026)", years[index], 1990, 2026);
+            mileages[index] = ReadOptionalInt("Пробіг, тис. км (0..1000)", mileages[index], 0, 1000);
+            colors[index] = ReadOptionalText("Колір", colors[index]);
+            prices[index] = ReadOptionalDouble("Ціна, тис. $ (1..500)", prices[index], 1, 500);
+            isSold[index] = ReadOptionalBool("Продано (так/ні)", isSold[index]);
+
+            Console.WriteLine($"Запис №{ids[index]} оновлено.");
         }
 
         static void PrintCarsTableHeader()
