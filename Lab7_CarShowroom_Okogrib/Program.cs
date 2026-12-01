@@ -28,6 +28,14 @@ namespace CarShowroom_Okogrib
             int carsCount = 0;
             int nextId = 1;
 
+            // Довідник моделей автомобілів
+            const int CatCapacity = 20;
+            int[] catIds = new int[CatCapacity];
+            string[] catNames = new string[CatCapacity];
+            bool[] catActive = new bool[CatCapacity];
+            int catCount = 0;
+            int nextCatId = 1;
+
             while (running)
             {
                 ShowMenu();
@@ -237,9 +245,9 @@ namespace CarShowroom_Okogrib
         }
 
         static void DeleteCarById(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
-            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            ref int count)
+    int[] ids, string[] vins, string[] brands, int[] modelCodes,
+    int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+    ref int count)
         {
             if (count == 0)
             {
@@ -596,9 +604,9 @@ namespace CarShowroom_Okogrib
         }
 
         static void SeedSampleCars(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
-            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            ref int count, ref int nextId, int capacity)
+    int[] ids, string[] vins, string[] brands, int[] modelCodes,
+    int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+    ref int count, ref int nextId, int capacity)
         {
             string[] sampleVins = { "WBA3A5C51DF102938", "JTDKB20U893481204", "WAUZZZ8K9DA194821", "1HGCM82633A004352", "WDD2050401R112233", "5YJ3E1EA7JF049182" };
             string[] sampleBrands = { "BMW", "Toyota", "Audi", "Honda", "Mercedes", "Tesla" };
@@ -649,6 +657,7 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine("Помилка! Поле не може бути порожнім.");
             }
         }
+
         static bool ReadBool(string prompt)
         {
             while (true)
