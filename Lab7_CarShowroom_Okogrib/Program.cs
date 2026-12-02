@@ -46,23 +46,23 @@ namespace CarShowroom_Okogrib
                 switch (choice)
                 {
                     case "1":
-                        PrintCarsTable(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        PrintCarsTable(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
                         Pause();
                         break;
                     case "2":
-                        AddCar(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
+                        AddCar(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
                         Pause();
                         break;
                     case "3":
-                        SearchByBrandSubstring(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        SearchByBrandSubstring(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
                         Pause();
                         break;
                     case "4":
-                        SearchByPriceRange(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        SearchByPriceRange(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
                         Pause();
                         break;
                     case "5":
-                        EditCarById(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        EditCarById(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
                         Pause();
                         break;
                     case "6":
@@ -183,6 +183,30 @@ namespace CarShowroom_Okogrib
             }
         }
 
+        static string ModelNameById(int[] dirIds, string[] dirNames, int dirCount, int id)
+        {
+            for (int i = 0; i < dirCount; i++)
+            {
+                if (dirIds[i] == id)
+                {
+                    return dirNames[i];
+                }
+            }
+            return "(невідома)";
+        }
+
+        static int FindActiveModelIndexById(int[] dirIds, bool[] dirActive, int dirCount, int id)
+        {
+            for (int i = 0; i < dirCount; i++)
+            {
+                if (dirIds[i] == id && dirActive[i])
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
         static void ShowModelDirectory(int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
         {
             if (dirCount == 0)
@@ -260,6 +284,55 @@ namespace CarShowroom_Okogrib
             dirActive[foundIndex] = !dirActive[foundIndex];
             string newState = dirActive[foundIndex] ? "активна" : "вимкнена";
             Console.WriteLine($"Позицію \"{dirNames[foundIndex]}\" (код {id}) переведено у статус: {newState}.");
+        }
+
+        static int SelectActiveModelCode(int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
+        {
+            int activeCount = 0;
+            Console.WriteLine("Доступні активні позиції довідника моделей:");
+            for (int i = 0; i < dirCount; i++)
+            {
+                if (dirActive[i])
+                {
+                    Console.WriteLine($"  {dirIds[i]} — {dirNames[i]}");
+                    activeCount++;
+                }
+            }
+
+            if (activeCount == 0)
+            {
+                Console.WriteLine("Увага: немає жодної активної позиції у довіднику. Використано код 0.");
+                return 0;
+            }
+
+            while (true)
+            {
+                int chosenId = ReadInt("Оберіть код моделі зі списку: ", 1, int.MaxValue);
+                if (FindActiveModelIndexById(dirIds, dirActive, dirCount, chosenId) != -1)
+                {
+                    return chosenId;
+                }
+                Console.WriteLine("Помилка! Оберіть код із переліку активних позицій вище.");
+            }
+        }
+
+        static int ReadOptionalActiveModelCode(string prompt, int currentCode, int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
+        {
+            string currentName = ModelNameById(dirIds, dirNames, dirCount, currentCode);
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentCode} — {currentName}]: ");
+                string input = Console.ReadLine();
+                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                {
+                    return currentCode;
+                }
+                if (int.TryParse(input.Trim(), out int chosenId) && FindActiveModelIndexById(dirIds, dirActive, dirCount, chosenId) != -1)
+                {
+                    return chosenId;
+                }
+                Console.WriteLine("Помилка! Введіть код активної позиції довідника або натисніть Enter.");
+            }
         }
 
         static void CalculateSinglePassTotals(
@@ -487,7 +560,7 @@ namespace CarShowroom_Okogrib
         static void EditCarById(
             int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            int count)
+            int count, int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
         {
             if (count == 0)
             {
@@ -506,7 +579,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"РЕДАГУВАННЯ ЗАПИСУ №{ids[index]} (Enter — залишити поточне значення):");
             vins[index] = ReadOptionalText("VIN-код", vins[index]);
             brands[index] = ReadOptionalText("Марка", brands[index]);
-            modelCodes[index] = ReadOptionalInt("Код моделі (1..99)", modelCodes[index], 1, 99);
+            modelCodes[index] = ReadOptionalActiveModelCode("Код моделі", modelCodes[index], dirIds, dirNames, dirActive, dirCount);
             years[index] = ReadOptionalInt("Рік випуску (1990..2026)", years[index], 1990, 2026);
             mileages[index] = ReadOptionalInt("Пробіг, тис. км (0..1000)", mileages[index], 0, 1000);
             colors[index] = ReadOptionalText("Колір", colors[index]);
@@ -518,20 +591,21 @@ namespace CarShowroom_Okogrib
 
         static void PrintCarsTableHeader()
         {
-            Console.WriteLine($"{"№",4} | {"VIN",-18} | {"Марка",-12} | {"Модель",6} | {"Рік",5} | {"Пробіг",7} | {"Колір",-11} | {"Ціна,$",8} | {"Продано",7}");
-            Console.WriteLine(new string('-', 98));
+            Console.WriteLine($"{"№",4} | {"VIN",-18} | {"Марка",-12} | {"Модель",-12} | {"Рік",5} | {"Пробіг",7} | {"Колір",-11} | {"Ціна,$",8} | {"Продано",7}");
+            Console.WriteLine(new string('-', 104));
         }
 
-        static void PrintCarRow(int id, string vin, string brand, int modelCode, int year, int mileage, string color, double price, bool sold)
+        static void PrintCarRow(int id, string vin, string brand, int modelCode, int year, int mileage, string color, double price, bool sold, int[] dirIds, string[] dirNames, int dirCount)
         {
             string soldMark = sold ? "так" : "ні";
-            Console.WriteLine($"{id,4} | {vin,-18} | {brand,-12} | {modelCode,6} | {year,5} | {mileage,7} | {color,-11} | {price,8:F2} | {soldMark,7}");
+            string modelLabel = ModelNameById(dirIds, dirNames, dirCount, modelCode);
+            Console.WriteLine($"{id,4} | {vin,-18} | {brand,-12} | {modelLabel,-12} | {year,5} | {mileage,7} | {color,-11} | {price,8:F2} | {soldMark,7}");
         }
 
         static void SearchByBrandSubstring(
             int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            int count)
+            int count, int[] dirIds, string[] dirNames, int dirCount)
         {
             if (count == 0)
             {
@@ -553,7 +627,7 @@ namespace CarShowroom_Okogrib
                         PrintCarsTableHeader();
                         headerPrinted = true;
                     }
-                    PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i]);
+                    PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i], dirIds, dirNames, dirCount);
                     matches++;
                 }
             }
@@ -564,7 +638,7 @@ namespace CarShowroom_Okogrib
             }
             else
             {
-                Console.WriteLine(new string('-', 98));
+                Console.WriteLine(new string('-', 104));
                 Console.WriteLine($"Знайдено записів: {matches}.");
             }
         }
@@ -572,7 +646,7 @@ namespace CarShowroom_Okogrib
         static void SearchByPriceRange(
             int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            int count)
+            int count, int[] dirIds, string[] dirNames, int dirCount)
         {
             if (count == 0)
             {
@@ -602,7 +676,7 @@ namespace CarShowroom_Okogrib
                         PrintCarsTableHeader();
                         headerPrinted = true;
                     }
-                    PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i]);
+                    PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i], dirIds, dirNames, dirCount);
                     matches++;
                 }
             }
@@ -613,7 +687,7 @@ namespace CarShowroom_Okogrib
             }
             else
             {
-                Console.WriteLine(new string('-', 98));
+                Console.WriteLine(new string('-', 104));
                 Console.WriteLine($"Знайдено записів: {matches}.");
             }
         }
@@ -650,7 +724,7 @@ namespace CarShowroom_Okogrib
         static void PrintCarsTable(
             int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            int count)
+            int count, int[] dirIds, string[] dirNames, int dirCount)
         {
             if (count == 0)
             {
@@ -663,10 +737,10 @@ namespace CarShowroom_Okogrib
 
             for (int i = 0; i < count; i++)
             {
-                PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i]);
+                PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i], dirIds, dirNames, dirCount);
             }
 
-            Console.WriteLine(new string('-', 98));
+            Console.WriteLine(new string('-', 104));
 
             double averagePrice = CalculateAveragePrice(prices, count);
             int soldCars = CountSoldCars(isSold, count);
@@ -679,7 +753,8 @@ namespace CarShowroom_Okogrib
         static void AddCar(
             int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-            ref int count, ref int nextId, int capacity)
+            ref int count, ref int nextId, int capacity,
+            int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
         {
             if (count == capacity)
             {
@@ -690,7 +765,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("ДОДАВАННЯ НОВОГО АВТОМОБІЛЯ");
             string vin = ReadText("VIN-код (наприклад, WBA123456789): ");
             string brand = ReadText("Марка авто (наприклад, BMW, Toyota, Audi): ");
-            int modelCode = ReadInt("Код моделі з довідника (від 1 до 99): ", 1, 99);
+            int modelCode = SelectActiveModelCode(dirIds, dirNames, dirActive, dirCount);
             int year = ReadInt("Рік випуску (від 1990 до 2026): ", 1990, 2026);
             int mileage = ReadInt("Пробіг у тис. км (від 0 до 1000): ", 0, 1000);
             string color = ReadText("Колір кузова: ");
