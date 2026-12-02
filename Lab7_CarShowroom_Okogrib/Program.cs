@@ -136,6 +136,10 @@ namespace CarShowroom_Okogrib
                         ToggleModelActive(modelDirIds, modelDirNames, modelDirActive, modelDirCount);
                         Pause();
                         break;
+                    case "20":
+                        ShowSummaryPivotTable(modelCodes, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
@@ -164,8 +168,146 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("17. Довідник моделей (перегляд)");
             Console.WriteLine("18. Додати позицію до довідника моделей");
             Console.WriteLine("19. Увімкнути/вимкнути позицію довідника");
+            Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static int FindModelIndexById(int[] dirIds, int dirCount, int id)
+        {
+            for (int i = 0; i < dirCount; i++)
+            {
+                if (dirIds[i] == id)
+                {
+                    return i;
+                }
+            }
+            return -1;
+        }
+
+        static double[,] BuildModelStatusGrid(
+            int[] modelCodes, double[] prices, bool[] isSold, int carsCount,
+            int[] dirIds, int dirCount, bool sumPricesMode)
+        {
+            double[,] grid = new double[dirCount, 2];
+
+            for (int k = 0; k < carsCount; k++)
+            {
+                int row = FindModelIndexById(dirIds, dirCount, modelCodes[k]);
+                int col = isSold[k] ? 1 : 0;
+                if (row >= 0)
+                {
+                    if (sumPricesMode)
+                    {
+                        grid[row, col] += prices[k];
+                    }
+                    else
+                    {
+                        grid[row, col] += 1;
+                    }
+                }
+            }
+
+            return grid;
+        }
+
+        static void PrintModelStatusGrid(double[,] grid, string[] dirNames, bool sumPricesMode)
+        {
+            int rows = grid.GetLength(0);
+            int cols = grid.GetLength(1);
+
+            string title = sumPricesMode
+                ? "ЗВЕДЕНА ТАБЛИЦЯ: СУМА ЦІН АВТО ЗА МОДЕЛЯМИ ТА СТАТУСОМ (ТИС. $)"
+                : "ЗВЕДЕНА ТАБЛИЦЯ: КІЛЬКІСТЬ АВТО ЗА МОДЕЛЯМИ ТА СТАТУСОМ (ШТ.)";
+
+            Console.WriteLine(title);
+            Console.WriteLine($"{"Модель",-16} | {"В наявності",14} | {"Продано",14} | {"Разом",14}");
+            Console.WriteLine(new string('-', 67));
+
+            double[] colTotals = new double[cols];
+            double sumOfRowTotals = 0;
+
+            for (int i = 0; i < rows; i++)
+            {
+                double rowTotal = 0;
+                Console.Write($"{dirNames[i],-16} |");
+                for (int j = 0; j < cols; j++)
+                {
+                    rowTotal += grid[i, j];
+                    colTotals[j] += grid[i, j];
+                    if (sumPricesMode)
+                    {
+                        Console.Write($" {grid[i, j],13:F2} |");
+                    }
+                    else
+                    {
+                        Console.Write($" {(int)grid[i, j],13} |");
+                    }
+                }
+
+                sumOfRowTotals += rowTotal;
+                if (sumPricesMode)
+                {
+                    Console.WriteLine($" {rowTotal,13:F2}");
+                }
+                else
+                {
+                    Console.WriteLine($" {(int)rowTotal,13}");
+                }
+            }
+
+            Console.WriteLine(new string('-', 67));
+            Console.Write($"{"Разом",-16} |");
+            double sumOfColTotals = 0;
+            for (int j = 0; j < cols; j++)
+            {
+                sumOfColTotals += colTotals[j];
+                if (sumPricesMode)
+                {
+                    Console.Write($" {colTotals[j],13:F2} |");
+                }
+                else
+                {
+                    Console.Write($" {(int)colTotals[j],13} |");
+                }
+            }
+
+            if (sumPricesMode)
+            {
+                Console.WriteLine($" {sumOfRowTotals,13:F2}");
+                Console.WriteLine($"\nПеревірка підсумків: сума рядків = {sumOfRowTotals:F2}, сума стовпців = {sumOfColTotals:F2}.");
+            }
+            else
+            {
+                Console.WriteLine($" {(int)sumOfRowTotals,13}");
+                Console.WriteLine($"\nПеревірка підсумків: сума рядків = {(int)sumOfRowTotals}, сума стовпців = {(int)sumOfColTotals}.");
+            }
+        }
+
+        static void ShowSummaryPivotTable(
+            int[] modelCodes, double[] prices, bool[] isSold, int carsCount,
+            int[] dirIds, string[] dirNames, int dirCount)
+        {
+            if (dirCount == 0)
+            {
+                Console.WriteLine("Довідник моделей порожній. Неможливо побудувати зведену таблицю.");
+                return;
+            }
+            if (carsCount == 0)
+            {
+                Console.WriteLine("Сховище автомобілів порожнє. Немає записів для зведення.");
+                return;
+            }
+
+            Console.WriteLine("Оберіть режим зведеної таблиці:");
+            Console.WriteLine("1. Кількість автомобілів (шт.)");
+            Console.WriteLine("2. Сумарна вартість автомобілів (тис. $)");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            bool sumPricesMode = mode == 2;
+            Console.WriteLine();
+
+            double[,] grid = BuildModelStatusGrid(modelCodes, prices, isSold, carsCount, dirIds, dirCount, sumPricesMode);
+            PrintModelStatusGrid(grid, dirNames, sumPricesMode);
         }
 
         static void SeedSampleModelCodes(
