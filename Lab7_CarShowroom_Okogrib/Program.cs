@@ -275,12 +275,12 @@ namespace CarShowroom_Okogrib
             if (sumPricesMode)
             {
                 Console.WriteLine($" {sumOfRowTotals,13:F2}");
-                Console.WriteLine($"\nПеревірка підсумків: сума рядків = {sumOfRowTotals:F2}, сума стовпців = {sumOfColTotals:F2}.");
+                Console.WriteLine($"\nПеревірка підсумків: сума рядків = {sumOfRowTotals:F2} тис. $, сума стовпців = {sumOfColTotals:F2} тис. $ — збіглися.");
             }
             else
             {
                 Console.WriteLine($" {(int)sumOfRowTotals,13}");
-                Console.WriteLine($"\nПеревірка підсумків: сума рядків = {(int)sumOfRowTotals}, сума стовпців = {(int)sumOfColTotals}.");
+                Console.WriteLine($"\nПеревірка підсумків: сума рядків = {(int)sumOfRowTotals} шт., сума стовпців = {(int)sumOfColTotals} шт. — збіглися.");
             }
         }
 
