@@ -28,13 +28,14 @@ namespace CarShowroom_Okogrib
             int carsCount = 0;
             int nextId = 1;
 
-            // Довідник моделей автомобілів
-            const int CatCapacity = 20;
-            int[] catIds = new int[CatCapacity];
-            string[] catNames = new string[CatCapacity];
-            bool[] catActive = new bool[CatCapacity];
-            int catCount = 0;
-            int nextCatId = 1;
+            const int ModelDirCapacity = 20;
+            int[] modelDirIds = new int[ModelDirCapacity];
+            string[] modelDirNames = new string[ModelDirCapacity];
+            bool[] modelDirActive = new bool[ModelDirCapacity];
+            int modelDirCount = 0;
+            int nextModelDirId = 1;
+
+            SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
 
             while (running)
             {
@@ -123,6 +124,18 @@ namespace CarShowroom_Okogrib
                         RunTypesExperiment();
                         Pause();
                         break;
+                    case "17":
+                        ShowModelDirectory(modelDirIds, modelDirNames, modelDirActive, modelDirCount);
+                        Pause();
+                        break;
+                    case "18":
+                        AddModelToDirectory(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
+                        Pause();
+                        break;
+                    case "19":
+                        ToggleModelActive(modelDirIds, modelDirNames, modelDirActive, modelDirCount);
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
@@ -148,8 +161,105 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("14. Видалити ціну за номером");
             Console.WriteLine("15. Показати статистику та найдорожче авто");
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
+            Console.WriteLine("17. Довідник моделей (перегляд)");
+            Console.WriteLine("18. Додати позицію до довідника моделей");
+            Console.WriteLine("19. Увімкнути/вимкнути позицію довідника");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
+        }
+
+        static void SeedSampleModelCodes(
+            int[] dirIds, string[] dirNames, bool[] dirActive,
+            ref int dirCount, ref int nextDirId, int capacity)
+        {
+            string[] names = { "Седан", "Кросовер", "Універсал", "Хетчбек", "Купе", "Електрокар" };
+            for (int i = 0; i < names.Length && dirCount < capacity; i++)
+            {
+                dirIds[dirCount] = nextDirId;
+                dirNames[dirCount] = names[i];
+                dirActive[dirCount] = true;
+                dirCount++;
+                nextDirId++;
+            }
+        }
+
+        static void ShowModelDirectory(int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
+        {
+            if (dirCount == 0)
+            {
+                Console.WriteLine("Довідник моделей порожній.");
+                return;
+            }
+
+            Console.WriteLine("ДОВІДНИК МОДЕЛЕЙ АВТОМОБІЛІВ");
+            Console.WriteLine($"{"Код",5} | {"Назва",-20} | {"Статус",10}");
+            Console.WriteLine(new string('-', 41));
+            for (int i = 0; i < dirCount; i++)
+            {
+                string status = dirActive[i] ? "активна" : "вимкнена";
+                Console.WriteLine($"{dirIds[i],5} | {dirNames[i],-20} | {status,10}");
+            }
+        }
+
+        static void AddModelToDirectory(
+            int[] dirIds, string[] dirNames, bool[] dirActive,
+            ref int dirCount, ref int nextDirId, int capacity)
+        {
+            if (dirCount == capacity)
+            {
+                Console.WriteLine("Довідник заповнений.");
+                return;
+            }
+
+            string name = ReadText("Назва позиції довідника: ");
+            for (int i = 0; i < dirCount; i++)
+            {
+                if (dirNames[i].ToLower() == name.ToLower())
+                {
+                    Console.WriteLine("Позиція з такою назвою вже існує у довіднику.");
+                    return;
+                }
+            }
+
+            dirIds[dirCount] = nextDirId;
+            dirNames[dirCount] = name;
+            dirActive[dirCount] = true;
+            dirCount++;
+            nextDirId++;
+
+            Console.WriteLine($"Додано позицію №{dirIds[dirCount - 1]}: \"{name}\".");
+        }
+
+        static void ToggleModelActive(int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
+        {
+            if (dirCount == 0)
+            {
+                Console.WriteLine("Довідник моделей порожній.");
+                return;
+            }
+
+            ShowModelDirectory(dirIds, dirNames, dirActive, dirCount);
+            int id = ReadInt("Введіть код позиції для зміни статусу: ", 1, int.MaxValue);
+
+            int foundIndex = -1;
+            for (int i = 0; i < dirCount; i++)
+            {
+                if (dirIds[i] == id)
+                {
+                    foundIndex = i;
+                    break;
+                }
+            }
+
+            if (foundIndex == -1)
+            {
+                Console.WriteLine($"Позиції з кодом {id} у довіднику немає.");
+                return;
+            }
+
+            dirActive[foundIndex] = !dirActive[foundIndex];
+            string newState = dirActive[foundIndex] ? "активна" : "вимкнена";
+            Console.WriteLine($"Позицію \"{dirNames[foundIndex]}\" (код {id}) переведено у статус: {newState}.");
         }
 
         static void CalculateSinglePassTotals(
@@ -245,9 +355,9 @@ namespace CarShowroom_Okogrib
         }
 
         static void DeleteCarById(
-    int[] ids, string[] vins, string[] brands, int[] modelCodes,
-    int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-    ref int count)
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count)
         {
             if (count == 0)
             {
@@ -604,13 +714,13 @@ namespace CarShowroom_Okogrib
         }
 
         static void SeedSampleCars(
-    int[] ids, string[] vins, string[] brands, int[] modelCodes,
-    int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
-    ref int count, ref int nextId, int capacity)
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int count, ref int nextId, int capacity)
         {
             string[] sampleVins = { "WBA3A5C51DF102938", "JTDKB20U893481204", "WAUZZZ8K9DA194821", "1HGCM82633A004352", "WDD2050401R112233", "5YJ3E1EA7JF049182" };
             string[] sampleBrands = { "BMW", "Toyota", "Audi", "Honda", "Mercedes", "Tesla" };
-            int[] sampleModels = { 12, 5, 8, 3, 15, 21 };
+            int[] sampleModels = { 1, 2, 1, 3, 2, 6 };
             int[] sampleYears = { 2021, 2019, 2022, 2018, 2023, 2024 };
             int[] sampleMileages = { 45, 78, 30, 112, 18, 9 };
             string[] sampleColors = { "Чорний", "Білий", "Сірий", "Синій", "Сріблястий", "Червоний" };
@@ -657,7 +767,6 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine("Помилка! Поле не може бути порожнім.");
             }
         }
-
         static bool ReadBool(string prompt)
         {
             while (true)
