@@ -873,13 +873,20 @@ namespace CarShowroom_Okogrib
                 return;
             }
 
-            string query = ReadText("Введіть частину назви марки: ");
+            Console.Write("Введіть частину назви марки: ");
+            string query = Normalize(Console.ReadLine());
+            if (query.Length == 0)
+            {
+                Console.WriteLine("Нічого шукати: запит порожній.");
+                return;
+            }
+
             int matches = 0;
             bool headerPrinted = false;
 
             for (int i = 0; i < count; i++)
             {
-                if (brands[i].Contains(query))
+                if (brands[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
                 {
                     if (!headerPrinted)
                     {
@@ -894,7 +901,7 @@ namespace CarShowroom_Okogrib
 
             if (matches == 0)
             {
-                Console.WriteLine($"За запитом \"{query}\" нічого не знайдено.");
+                Console.WriteLine($"За запитом «{query}» нічого не знайдено.");
             }
             else
             {
