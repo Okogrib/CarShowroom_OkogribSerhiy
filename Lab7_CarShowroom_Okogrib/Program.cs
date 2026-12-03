@@ -230,12 +230,27 @@ namespace CarShowroom_Okogrib
             return lettersOrDigits >= 5;
         }
 
+        static bool IsFieldMatch(string fieldValue, string query, bool startsWithOnly)
+        {
+            if (string.IsNullOrEmpty(fieldValue) || string.IsNullOrEmpty(query))
+            {
+                return false;
+            }
+
+            if (startsWithOnly)
+            {
+                return fieldValue.StartsWith(query, StringComparison.OrdinalIgnoreCase);
+            }
+
+            return fieldValue.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("АВТОСАЛОН");
             Console.WriteLine("1. Показати всі автомобілі");
             Console.WriteLine("2. Додати новий автомобіль");
-            Console.WriteLine("3. Знайти авто за частиною марки");
+            Console.WriteLine("3. Пошук авто за текстовими полями (режим збігу)");
             Console.WriteLine("4. Знайти авто за діапазоном ціни");
             Console.WriteLine("5. Змінити запис за номером");
             Console.WriteLine("6. Видалити запис за номером");
@@ -873,7 +888,13 @@ namespace CarShowroom_Okogrib
                 return;
             }
 
-            Console.Write("Введіть частину назви марки: ");
+            Console.WriteLine("Режим пошуку:");
+            Console.WriteLine("1. Будь-де в рядку");
+            Console.WriteLine("2. Тільки з початку значення");
+            int mode = ReadInt("Оберіть режим (1 або 2): ", 1, 2);
+            bool startsWithOnly = mode == 2;
+
+            Console.Write("Введіть пошуковий запит: ");
             string query = Normalize(Console.ReadLine());
             if (query.Length == 0)
             {
@@ -886,15 +907,37 @@ namespace CarShowroom_Okogrib
 
             for (int i = 0; i < count; i++)
             {
-                if (brands[i].IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0)
+                string modelLabel = ModelNameById(dirIds, dirNames, dirCount, modelCodes[i]);
+                string matchedFields = "";
+
+                if (IsFieldMatch(vins[i], query, startsWithOnly))
+                {
+                    matchedFields += (matchedFields.Length > 0 ? ", " : "") + "VIN";
+                }
+                if (IsFieldMatch(brands[i], query, startsWithOnly))
+                {
+                    matchedFields += (matchedFields.Length > 0 ? ", " : "") + "Марка";
+                }
+                if (IsFieldMatch(modelLabel, query, startsWithOnly))
+                {
+                    matchedFields += (matchedFields.Length > 0 ? ", " : "") + "Модель";
+                }
+                if (IsFieldMatch(colors[i], query, startsWithOnly))
+                {
+                    matchedFields += (matchedFields.Length > 0 ? ", " : "") + "Колір";
+                }
+
+                if (matchedFields.Length > 0)
                 {
                     if (!headerPrinted)
                     {
-                        Console.WriteLine("РЕЗУЛЬТАТИ ПОШУКУ ЗА МАРКОЮ");
+                        string modeTitle = startsWithOnly ? "З ПОЧАТКУ РЯДКА" : "БУДЬ-ДЕ В РЯДКУ";
+                        Console.WriteLine($"РЕЗУЛЬТАТИ ПОШУКУ ЗА ТЕКСТОВИМИ ПОЛЯМИ ({modeTitle})");
                         PrintCarsTableHeader();
                         headerPrinted = true;
                     }
                     PrintCarRow(ids[i], vins[i], brands[i], modelCodes[i], years[i], mileages[i], colors[i], prices[i], isSold[i], dirIds, dirNames, dirCount);
+                    Console.WriteLine($"      Збіг у полях: {matchedFields}");
                     matches++;
                 }
             }
