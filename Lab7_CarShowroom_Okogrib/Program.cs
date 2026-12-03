@@ -140,6 +140,10 @@ namespace CarShowroom_Okogrib
                         ShowSummaryPivotTable(modelCodes, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
                         Pause();
                         break;
+                    case "21":
+                        RunSelfTest();
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
@@ -245,6 +249,68 @@ namespace CarShowroom_Okogrib
             return fieldValue.IndexOf(query, StringComparison.OrdinalIgnoreCase) >= 0;
         }
 
+        static bool HasDuplicateVin(string[] vins, int count, string candidateVin, int excludeIndex = -1)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (i == excludeIndex)
+                {
+                    continue;
+                }
+                if (string.Equals(vins[i], candidateVin, StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static bool HasDuplicateCarSignature(
+            string[] brands, int[] modelCodes, int[] years, int count,
+            string candidateBrand, int candidateModelCode, int candidateYear, int excludeIndex = -1)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                if (i == excludeIndex)
+                {
+                    continue;
+                }
+                if (string.Equals(brands[i], candidateBrand, StringComparison.OrdinalIgnoreCase)
+                    && modelCodes[i] == candidateModelCode
+                    && years[i] == candidateYear)
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        static void RunSelfTest()
+        {
+            Console.WriteLine("САМОПЕРЕВІРКА ФУНКЦІЙ ОБРОБКИ РЯДКІВ (ЛР 13)");
+
+            string rawBrand = "  bmw   m3   coupe  ";
+            string normalizedBrand = Normalize(rawBrand);
+            Console.WriteLine($"1. Normalize(\"{rawBrand}\") -> \"{normalizedBrand}\" (очікувалось: \"bmw m3 coupe\")");
+
+            string longName = "Mercedes-Benz AMG GT";
+            string fitted = Fit(longName, 12);
+            Console.WriteLine($"2. Fit(\"{longName}\", 12) -> \"{fitted}\" (довжина: {fitted.Length}, закінчується на '…': {fitted.EndsWith("…")})");
+
+            bool matchContains = IsFieldMatch("Toyota", "OYO", false);
+            bool matchStarts = IsFieldMatch("Toyota", "toy", true);
+            bool matchStartsFalse = IsFieldMatch("Toyota", "oyo", true);
+            Console.WriteLine($"3. Пошук без регістру: містить 'OYO' = {matchContains}, починається з 'toy' = {matchStarts}, починається з 'oyo' = {matchStartsFalse}");
+
+            string[] testVins = { "WBA3A5C51DF102938" };
+            string[] testBrands = { "BMW" };
+            int[] testModels = { 1 };
+            int[] testYears = { 2021 };
+            bool dupVin = HasDuplicateVin(testVins, 1, "wba3a5c51df102938");
+            bool dupSig = HasDuplicateCarSignature(testBrands, testModels, testYears, 1, "bmw", 1, 2021);
+            Console.WriteLine($"4. Перевірка дублікатів без регістру: за VIN = {dupVin}, за (Марка+Модель+Рік) = {dupSig}");
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("АВТОСАЛОН");
@@ -268,6 +334,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("18. Додати позицію до довідника моделей");
             Console.WriteLine("19. Увімкнути/вимкнути позицію довідника");
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
+            Console.WriteLine("21. Самоперевірка обробки рядків (тест ЛР 13)");
             Console.WriteLine("0. Вихід");
             Console.Write("Оберіть пункт меню: ");
         }
@@ -479,7 +546,7 @@ namespace CarShowroom_Okogrib
             string name = ReadNameField("Назва позиції довідника (2..60 символів, літери/пробіли/дефіс/апостроф): ", 2, 60);
             for (int i = 0; i < dirCount; i++)
             {
-                if (dirNames[i].ToLower() == name.ToLower())
+                if (string.Equals(dirNames[i], name, StringComparison.OrdinalIgnoreCase))
                 {
                     Console.WriteLine("Позиція з такою назвою вже існує у довіднику.");
                     return;
@@ -852,10 +919,26 @@ namespace CarShowroom_Okogrib
             }
 
             Console.WriteLine($"РЕДАГУВАННЯ ЗАПИСУ №{ids[index]} (Enter — залишити поточне значення):");
-            vins[index] = ReadOptionalVinField("VIN-код", vins[index]);
-            brands[index] = ReadOptionalNameField("Марка (2..50 символів)", brands[index], 2, 50);
-            modelCodes[index] = ReadOptionalActiveModelCode("Код моделі", modelCodes[index], dirIds, dirNames, dirActive, dirCount);
-            years[index] = ReadOptionalInt("Рік випуску (1990..2026)", years[index], 1990, 2026);
+            string newVin = ReadOptionalVinField("VIN-код", vins[index]);
+            if (HasDuplicateVin(vins, count, newVin, index))
+            {
+                Console.WriteLine($"Помилка! Автомобіль із VIN-кодом «{newVin}» уже є в базі. Зміни скасовано.");
+                return;
+            }
+
+            string newBrand = ReadOptionalNameField("Марка (2..50 символів)", brands[index], 2, 50);
+            int newModelCode = ReadOptionalActiveModelCode("Код моделі", modelCodes[index], dirIds, dirNames, dirActive, dirCount);
+            int newYear = ReadOptionalInt("Рік випуску (1990..2026)", years[index], 1990, 2026);
+            if (HasDuplicateCarSignature(brands, modelCodes, years, count, newBrand, newModelCode, newYear, index))
+            {
+                Console.WriteLine("Помилка! Дублікат за комбінацією (Марка + Модель + Рік) уже існує. Зміни скасовано.");
+                return;
+            }
+
+            vins[index] = newVin;
+            brands[index] = newBrand;
+            modelCodes[index] = newModelCode;
+            years[index] = newYear;
             mileages[index] = ReadOptionalInt("Пробіг, тис. км (0..1000)", mileages[index], 0, 1000);
             colors[index] = ReadOptionalNameField("Колір (2..50 символів)", colors[index], 2, 50);
             prices[index] = ReadOptionalDouble("Ціна, тис. $ (1..500)", prices[index], 1, 500);
@@ -1074,9 +1157,21 @@ namespace CarShowroom_Okogrib
 
             Console.WriteLine("ДОДАВАННЯ НОВОГО АВТОМОБІЛЯ");
             string vin = ReadVinField("VIN-код (наприклад, WBA123456789): ");
+            if (HasDuplicateVin(vins, count, vin))
+            {
+                Console.WriteLine($"Помилка! Автомобіль із VIN-кодом «{vin}» уже зареєстрований у базі.");
+                return;
+            }
+
             string brand = ReadNameField("Марка авто (2..50 символів, наприклад, BMW, Toyota): ", 2, 50);
             int modelCode = SelectActiveModelCode(dirIds, dirNames, dirActive, dirCount);
             int year = ReadInt("Рік випуску (від 1990 до 2026): ", 1990, 2026);
+            if (HasDuplicateCarSignature(brands, modelCodes, years, count, brand, modelCode, year))
+            {
+                Console.WriteLine("Помилка! Дублікат за комбінацією (Марка + Модель + Рік) уже є в базі.");
+                return;
+            }
+
             int mileage = ReadInt("Пробіг у тис. км (від 0 до 1000): ", 0, 1000);
             string color = ReadNameField("Колір кузова (2..50 символів): ", 2, 50);
             double price = ReadDouble("Ціна в тис. $ (від 1 до 500): ", 1, 500);
@@ -1119,6 +1214,11 @@ namespace CarShowroom_Okogrib
                 {
                     Console.WriteLine("Сховище заповнене! Додано лише частину тестових записів.");
                     break;
+                }
+
+                if (HasDuplicateVin(vins, count, sampleVins[i]))
+                {
+                    continue;
                 }
 
                 ids[count] = nextId;
