@@ -161,6 +161,54 @@ namespace CarShowroom_Okogrib
             return result;
         }
 
+        static bool LooksLikeName(string value)
+        {
+            if (string.IsNullOrEmpty(value))
+            {
+                return false;
+            }
+
+            int lettersCount = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsLetter(c))
+                {
+                    lettersCount++;
+                }
+                else if (c != ' ' && c != '-' && c != '\'')
+                {
+                    return false;
+                }
+            }
+
+            return lettersCount >= 2;
+        }
+
+        static bool LooksLikeVin(string value)
+        {
+            if (string.IsNullOrEmpty(value) || value.Length < 5 || value.Length > 25)
+            {
+                return false;
+            }
+
+            int lettersOrDigits = 0;
+            for (int i = 0; i < value.Length; i++)
+            {
+                char c = value[i];
+                if (char.IsLetterOrDigit(c))
+                {
+                    lettersOrDigits++;
+                }
+                else if (c != '-')
+                {
+                    return false;
+                }
+            }
+
+            return lettersOrDigits >= 5;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("АВТОСАЛОН");
@@ -392,7 +440,7 @@ namespace CarShowroom_Okogrib
                 return;
             }
 
-            string name = ReadText("Назва позиції довідника: ");
+            string name = ReadNameField("Назва позиції довідника (2..60 символів, літери/пробіли/дефіс/апостроф): ", 2, 60);
             for (int i = 0; i < dirCount; i++)
             {
                 if (dirNames[i].ToLower() == name.ToLower())
@@ -480,11 +528,12 @@ namespace CarShowroom_Okogrib
             {
                 Console.Write($"{prompt} [{currentCode} — {currentName}]: ");
                 string input = Console.ReadLine();
-                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                string normalized = Normalize(input);
+                if (normalized.Length == 0)
                 {
                     return currentCode;
                 }
-                if (int.TryParse(input.Trim(), out int chosenId) && FindActiveModelIndexById(dirIds, dirActive, dirCount, chosenId) != -1)
+                if (int.TryParse(normalized, out int chosenId) && FindActiveModelIndexById(dirIds, dirActive, dirCount, chosenId) != -1)
                 {
                     return chosenId;
                 }
@@ -604,8 +653,8 @@ namespace CarShowroom_Okogrib
             }
 
             Console.Write($"Справді видалити запис №{id} ({brands[index]}, {vins[index]})? (так/ні): ");
-            string confirm = Console.ReadLine();
-            if (confirm == null || confirm.Trim().ToLower() != "так")
+            string confirm = Normalize(Console.ReadLine()).ToLower();
+            if (confirm != "так")
             {
                 Console.WriteLine("Скасовано.");
                 return;
@@ -640,17 +689,51 @@ namespace CarShowroom_Okogrib
             return -1;
         }
 
-        static string ReadOptionalText(string prompt, string currentValue)
+        static string ReadOptionalNameField(string prompt, string currentValue, int minLength, int maxLength)
         {
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                string normalized = Normalize(Console.ReadLine());
+                if (normalized.Length == 0)
                 {
                     return currentValue;
                 }
-                return input.Trim();
+                if (normalized.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка! Треба щонайменше {minLength} символи.");
+                    continue;
+                }
+                if (normalized.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка! Не більше {maxLength} символів.");
+                    continue;
+                }
+                if (!LooksLikeName(normalized))
+                {
+                    Console.WriteLine("Помилка! Дозволено лише літери, пробіли, дефіс і апостроф (щонайменше 2 літери).");
+                    continue;
+                }
+                return normalized;
+            }
+        }
+
+        static string ReadOptionalVinField(string prompt, string currentValue)
+        {
+            while (true)
+            {
+                Console.Write($"{prompt} [{currentValue}]: ");
+                string normalized = Normalize(Console.ReadLine()).ToUpper();
+                if (normalized.Length == 0)
+                {
+                    return currentValue;
+                }
+                if (!LooksLikeVin(normalized))
+                {
+                    Console.WriteLine("Помилка! VIN-код має містити від 5 до 25 літер, цифр або дефісів.");
+                    continue;
+                }
+                return normalized;
             }
         }
 
@@ -659,12 +742,12 @@ namespace CarShowroom_Okogrib
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                string input = Normalize(Console.ReadLine());
+                if (input.Length == 0)
                 {
                     return currentValue;
                 }
-                if (int.TryParse(input.Trim(), out int value) && value >= min && value <= max)
+                if (int.TryParse(input, out int value) && value >= min && value <= max)
                 {
                     return value;
                 }
@@ -677,12 +760,12 @@ namespace CarShowroom_Okogrib
             while (true)
             {
                 Console.Write($"{prompt} [{currentValue:F2}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                string input = Normalize(Console.ReadLine());
+                if (input.Length == 0)
                 {
                     return currentValue;
                 }
-                if (double.TryParse(input.Trim(), out double value) && value >= min && value <= max)
+                if (double.TryParse(input, out double value) && value >= min && value <= max)
                 {
                     return value;
                 }
@@ -696,12 +779,11 @@ namespace CarShowroom_Okogrib
             while (true)
             {
                 Console.Write($"{prompt} [{currentLabel}]: ");
-                string input = Console.ReadLine();
-                if (string.IsNullOrEmpty(input) || input.Trim().Length == 0)
+                string normalized = Normalize(Console.ReadLine()).ToLower();
+                if (normalized.Length == 0)
                 {
                     return currentValue;
                 }
-                string normalized = input.Trim().ToLower();
                 if (normalized == "так" || normalized == "yes" || normalized == "1")
                 {
                     return true;
@@ -734,12 +816,12 @@ namespace CarShowroom_Okogrib
             }
 
             Console.WriteLine($"РЕДАГУВАННЯ ЗАПИСУ №{ids[index]} (Enter — залишити поточне значення):");
-            vins[index] = ReadOptionalText("VIN-код", vins[index]);
-            brands[index] = ReadOptionalText("Марка", brands[index]);
+            vins[index] = ReadOptionalVinField("VIN-код", vins[index]);
+            brands[index] = ReadOptionalNameField("Марка (2..50 символів)", brands[index], 2, 50);
             modelCodes[index] = ReadOptionalActiveModelCode("Код моделі", modelCodes[index], dirIds, dirNames, dirActive, dirCount);
             years[index] = ReadOptionalInt("Рік випуску (1990..2026)", years[index], 1990, 2026);
             mileages[index] = ReadOptionalInt("Пробіг, тис. км (0..1000)", mileages[index], 0, 1000);
-            colors[index] = ReadOptionalText("Колір", colors[index]);
+            colors[index] = ReadOptionalNameField("Колір (2..50 символів)", colors[index], 2, 50);
             prices[index] = ReadOptionalDouble("Ціна, тис. $ (1..500)", prices[index], 1, 500);
             isSold[index] = ReadOptionalBool("Продано (так/ні)", isSold[index]);
 
@@ -920,12 +1002,12 @@ namespace CarShowroom_Okogrib
             }
 
             Console.WriteLine("ДОДАВАННЯ НОВОГО АВТОМОБІЛЯ");
-            string vin = ReadText("VIN-код (наприклад, WBA123456789): ");
-            string brand = ReadText("Марка авто (наприклад, BMW, Toyota, Audi): ");
+            string vin = ReadVinField("VIN-код (наприклад, WBA123456789): ");
+            string brand = ReadNameField("Марка авто (2..50 символів, наприклад, BMW, Toyota): ", 2, 50);
             int modelCode = SelectActiveModelCode(dirIds, dirNames, dirActive, dirCount);
             int year = ReadInt("Рік випуску (від 1990 до 2026): ", 1990, 2026);
             int mileage = ReadInt("Пробіг у тис. км (від 0 до 1000): ", 0, 1000);
-            string color = ReadText("Колір кузова: ");
+            string color = ReadNameField("Колір кузова (2..50 символів): ", 2, 50);
             double price = ReadDouble("Ціна в тис. $ (від 1 до 500): ", 1, 500);
             bool sold = ReadBool("Чи проданий автомобіль? (так/ні): ");
 
@@ -986,36 +1068,73 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"Успішно додано тестових записів: {added}. Загалом у базі: {count}.");
         }
 
+        static string ReadNameField(string prompt, int minLength, int maxLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string normalized = Normalize(Console.ReadLine());
+                if (normalized.Length < minLength)
+                {
+                    Console.WriteLine($"Помилка! Треба щонайменше {minLength} символи.");
+                    continue;
+                }
+                if (normalized.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка! Не більше {maxLength} символів.");
+                    continue;
+                }
+                if (!LooksLikeName(normalized))
+                {
+                    Console.WriteLine("Помилка! Дозволено лише літери, пробіли, дефіс і апостроф (щонайменше 2 літери).");
+                    continue;
+                }
+                return normalized;
+            }
+        }
+
+        static string ReadVinField(string prompt)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string normalized = Normalize(Console.ReadLine()).ToUpper();
+                if (!LooksLikeVin(normalized))
+                {
+                    Console.WriteLine("Помилка! VIN-код має містити від 5 до 25 літер, цифр або дефісів.");
+                    continue;
+                }
+                return normalized;
+            }
+        }
+
         static string ReadText(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (!string.IsNullOrWhiteSpace(input))
+                string normalized = Normalize(Console.ReadLine());
+                if (normalized.Length > 0)
                 {
-                    return input.Trim();
+                    return normalized;
                 }
                 Console.WriteLine("Помилка! Поле не може бути порожнім.");
             }
         }
+
         static bool ReadBool(string prompt)
         {
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
-                if (input != null)
+                string normalized = Normalize(Console.ReadLine()).ToLower();
+                if (normalized == "так" || normalized == "yes" || normalized == "1")
                 {
-                    string normalized = input.Trim().ToLower();
-                    if (normalized == "так" || normalized == "yes" || normalized == "1")
-                    {
-                        return true;
-                    }
-                    if (normalized == "ні" || normalized == "no" || normalized == "0")
-                    {
-                        return false;
-                    }
+                    return true;
+                }
+                if (normalized == "ні" || normalized == "no" || normalized == "0")
+                {
+                    return false;
                 }
                 Console.WriteLine("Помилка! Введіть «так» або «ні».");
             }
@@ -1153,7 +1272,7 @@ namespace CarShowroom_Okogrib
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
                 if (int.TryParse(input, out value) && value >= min && value <= max)
                 {
                     return value;
@@ -1168,7 +1287,7 @@ namespace CarShowroom_Okogrib
             while (true)
             {
                 Console.Write(prompt);
-                string input = Console.ReadLine();
+                string input = Normalize(Console.ReadLine());
                 if (double.TryParse(input, out value) && value >= min && value <= max)
                 {
                     return value;
