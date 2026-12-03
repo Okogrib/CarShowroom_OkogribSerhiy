@@ -146,6 +146,21 @@ namespace CarShowroom_Okogrib
             }
         }
 
+        static string Normalize(string input)
+        {
+            if (input == null)
+            {
+                return "";
+            }
+
+            string result = input.Trim();
+            while (result.Contains("  "))
+            {
+                result = result.Replace("  ", " ");
+            }
+            return result;
+        }
+
         static void ShowMenu()
         {
             Console.WriteLine("АВТОСАЛОН");
