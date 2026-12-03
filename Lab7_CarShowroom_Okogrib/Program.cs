@@ -161,6 +161,27 @@ namespace CarShowroom_Okogrib
             return result;
         }
 
+        static string Fit(string value, int width)
+        {
+            if (width <= 0)
+            {
+                return "";
+            }
+
+            string safe = value ?? "";
+            if (safe.Length <= width)
+            {
+                return safe.PadRight(width);
+            }
+
+            if (width == 1)
+            {
+                return "…";
+            }
+
+            return safe.Substring(0, width - 1) + "…";
+        }
+
         static bool LooksLikeName(string value)
         {
             if (string.IsNullOrEmpty(value))
@@ -293,7 +314,7 @@ namespace CarShowroom_Okogrib
             for (int i = 0; i < rows; i++)
             {
                 double rowTotal = 0;
-                Console.Write($"{dirNames[i],-16} |");
+                Console.Write($"{Fit(dirNames[i], 16)} |");
                 for (int j = 0; j < cols; j++)
                 {
                     rowTotal += grid[i, j];
@@ -426,7 +447,7 @@ namespace CarShowroom_Okogrib
             for (int i = 0; i < dirCount; i++)
             {
                 string status = dirActive[i] ? "активна" : "вимкнена";
-                Console.WriteLine($"{dirIds[i],5} | {dirNames[i],-20} | {status,10}");
+                Console.WriteLine($"{dirIds[i],5} | {Fit(dirNames[i], 20)} | {status,10}");
             }
         }
 
@@ -838,7 +859,7 @@ namespace CarShowroom_Okogrib
         {
             string soldMark = sold ? "так" : "ні";
             string modelLabel = ModelNameById(dirIds, dirNames, dirCount, modelCode);
-            Console.WriteLine($"{id,4} | {vin,-18} | {brand,-12} | {modelLabel,-12} | {year,5} | {mileage,7} | {color,-11} | {price,8:F2} | {soldMark,7}");
+            Console.WriteLine($"{id,4} | {Fit(vin, 18)} | {Fit(brand, 12)} | {Fit(modelLabel, 12)} | {year,5} | {mileage,7} | {Fit(color, 11)} | {price,8:F2} | {soldMark,7}");
         }
 
         static void SearchByBrandSubstring(
