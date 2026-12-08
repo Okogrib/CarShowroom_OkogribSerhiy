@@ -201,10 +201,48 @@ namespace CarShowroom_Okogrib
                         RunCharacterCodesExperiment();
                         Pause();
                         break;
+                    case "24":
+                        ChangePassword(logins, passwordHashes, currentUserIndex);
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static void ChangePassword(string[] logins, int[] passwordHashes, int currentUserIndex)
+        {
+            if (currentUserIndex < 0)
+            {
+                Console.WriteLine("Помилка: користувач не авторизований.");
+                return;
+            }
+
+            Console.WriteLine($"ЗМІНА ПАРОЛЯ (Користувач: {logins[currentUserIndex]})");
+            string currentPassword = ReadPassword("Введіть поточний пароль: ");
+            if (PasswordHash(currentPassword) != passwordHashes[currentUserIndex])
+            {
+                Console.WriteLine("Помилка: поточний пароль неправильний. Пароль не змінено.");
+                return;
+            }
+
+            string newPassword = ReadPassword("Введіть новий пароль (мінімум 4 символи): ");
+            if (newPassword.Length < 4)
+            {
+                Console.WriteLine("Помилка: новий пароль закороткий (потрібно щонайменше 4 символи).");
+                return;
+            }
+
+            string confirmPassword = ReadPassword("Повторіть новий пароль: ");
+            if (newPassword != confirmPassword)
+            {
+                Console.WriteLine("Помилка: введені нові паролі не збігаються. Пароль не змінено.");
+                return;
+            }
+
+            passwordHashes[currentUserIndex] = PasswordHash(newPassword);
+            Console.WriteLine("Пароль успішно оновлено (збережено новий відбиток).");
         }
 
         static bool IsAdminRole(string role)
@@ -646,6 +684,7 @@ namespace CarShowroom_Okogrib
             }
             Console.WriteLine("22. Вийти з облікового запису");
             Console.WriteLine("23. Дослід: коди символів (Unicode) та байти в UTF-8");
+            Console.WriteLine("24. Змінити пароль");
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
