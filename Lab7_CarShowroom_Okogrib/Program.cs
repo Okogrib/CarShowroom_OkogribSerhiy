@@ -8,6 +8,7 @@ namespace CarShowroom_Okogrib
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
+            Console.InputEncoding = Encoding.UTF8;
             bool running = true;
 
             const int capacity = 100;
@@ -61,14 +62,7 @@ namespace CarShowroom_Okogrib
                     {
                         case "1":
                             currentUserIndex = Login(logins, passwordHashes, fullNames, roles, userActive, userCount);
-                            if (currentUserIndex == -1)
-                            {
-                                Pause();
-                            }
-                            else
-                            {
-                                Pause();
-                            }
+                            Pause();
                             break;
                         case "2":
                             Register(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
@@ -196,10 +190,59 @@ namespace CarShowroom_Okogrib
                         currentUserIndex = -1;
                         Pause();
                         break;
+                    case "23":
+                        RunCharacterCodesExperiment();
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static void RunCharacterCodesExperiment()
+        {
+            Console.WriteLine("ДОСЛІД: КОДИ СИМВОЛІВ (UNICODE) ТА БАЙТИ В UTF-8");
+            Console.Write("Введіть рядок для аналізу (наприклад, латиницю, кирилицю, цифри або емодзі): ");
+            string text = Console.ReadLine() ?? "";
+
+            if (text.Length == 0)
+            {
+                Console.WriteLine("Рядок порожній: 0 символів, 0 байтів.");
+                return;
+            }
+
+            Console.WriteLine();
+            Console.WriteLine($"{"№",3} | {"Символ",-8} | {"Код Unicode",12} | {"Hex",8} | {"Байтів UTF-8",12}");
+            Console.WriteLine(new string('-', 53));
+
+            int itemNumber = 1;
+            for (int i = 0; i < text.Length; i++)
+            {
+                if (char.IsHighSurrogate(text[i]) && i + 1 < text.Length && char.IsLowSurrogate(text[i + 1]))
+                {
+                    string pair = text.Substring(i, 2);
+                    int codePoint = char.ConvertToUtf32(text[i], text[i + 1]);
+                    int bytesCount = Encoding.UTF8.GetByteCount(pair);
+                    Console.WriteLine($"{itemNumber,3} | {pair,-8} | {codePoint,12} | {$"U+{codePoint:X4}",8} | {bytesCount,12}");
+                    i++;
+                    itemNumber++;
+                }
+                else
+                {
+                    char c = text[i];
+                    int code = (int)c;
+                    string display = c == ' ' ? "[пробіл]" : c.ToString();
+                    int bytesCount = Encoding.UTF8.GetByteCount(c.ToString());
+                    Console.WriteLine($"{itemNumber,3} | {display,-8} | {code,12} | {$"U+{code:X4}",8} | {bytesCount,12}");
+                    itemNumber++;
+                }
+            }
+
+            Console.WriteLine(new string('-', 53));
+            int totalChars = text.Length;
+            int totalBytes = Encoding.UTF8.GetByteCount(text);
+            Console.WriteLine($"Підсумок: довжина у символах (char) = {totalChars}, розмір у UTF-8 = {totalBytes} байт(ів).");
         }
 
         static void ShowAuthMenu()
@@ -557,6 +600,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
             Console.WriteLine("21. Самоперевірка обробки рядків (тест ЛР 13)");
             Console.WriteLine("22. Вийти з облікового запису");
+            Console.WriteLine("23. Дослід: коди символів (Unicode) та байти в UTF-8");
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
