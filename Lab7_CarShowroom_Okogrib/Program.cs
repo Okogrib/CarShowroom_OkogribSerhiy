@@ -80,7 +80,8 @@ namespace CarShowroom_Okogrib
                     continue;
                 }
 
-                ShowMenu(fullNames[currentUserIndex], roles[currentUserIndex]);
+                string currentRole = roles[currentUserIndex];
+                ShowMenu(fullNames[currentUserIndex], currentRole);
                 string choice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
@@ -91,7 +92,7 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "2":
-                        AddCar(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
+                        AddCar(currentRole, ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
                         Pause();
                         break;
                     case "3":
@@ -103,11 +104,11 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "5":
-                        EditCarById(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
+                        EditCarById(currentRole, ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
                         Pause();
                         break;
                     case "6":
-                        DeleteCarById(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount);
+                        DeleteCarById(currentRole, ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount);
                         Pause();
                         break;
                     case "7":
@@ -115,16 +116,19 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "8":
-                        SeedSampleCars(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
+                        SeedSampleCars(currentRole, ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity);
                         Pause();
                         break;
                     case "9": ShowAbout(); Pause(); break;
                     case "10": ShowCostTable(); Pause(); break;
                     case "11": ShowWorkloadTable(); Pause(); break;
                     case "12":
-                        double newPrice = ReadDouble("Введіть ціну автомобіля (тис. $, від 1 до 500): ", 1, 500);
-                        AddPrice(carPrices, ref count, newPrice, capacity);
-                        Console.WriteLine($"Кількість записів у масиві після виклику: {count}");
+                        if (EnsureAdminRole(currentRole))
+                        {
+                            double newPrice = ReadDouble("Введіть ціну автомобіля (тис. $, від 1 до 500): ", 1, 500);
+                            AddPrice(currentRole, carPrices, ref count, newPrice, capacity);
+                            Console.WriteLine($"Кількість записів у масиві після виклику: {count}");
+                        }
                         Pause();
                         break;
                     case "13":
@@ -132,15 +136,18 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "14":
-                        if (count == 0)
+                        if (EnsureAdminRole(currentRole))
                         {
-                            Console.WriteLine("База порожня. Немає елементів для видалення.");
-                        }
-                        else
-                        {
-                            PrintPricesTable(carPrices, count);
-                            int numberToRemove = ReadInt("Введіть номер запису для видалення: ", -100, 1000);
-                            RemoveAt(carPrices, ref count, numberToRemove - 1);
+                            if (count == 0)
+                            {
+                                Console.WriteLine("База порожня. Немає елементів для видалення.");
+                            }
+                            else
+                            {
+                                PrintPricesTable(carPrices, count);
+                                int numberToRemove = ReadInt("Введіть номер запису для видалення: ", -100, 1000);
+                                RemoveAt(currentRole, carPrices, ref count, numberToRemove - 1);
+                            }
                         }
                         Pause();
                         break;
@@ -170,11 +177,11 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "18":
-                        AddModelToDirectory(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
+                        AddModelToDirectory(currentRole, modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
                         Pause();
                         break;
                     case "19":
-                        ToggleModelActive(modelDirIds, modelDirNames, modelDirActive, modelDirCount);
+                        ToggleModelActive(currentRole, modelDirIds, modelDirNames, modelDirActive, modelDirCount);
                         Pause();
                         break;
                     case "20":
@@ -198,6 +205,22 @@ namespace CarShowroom_Okogrib
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static bool IsAdminRole(string role)
+        {
+            return string.Equals(role, "адміністратор", StringComparison.OrdinalIgnoreCase);
+        }
+
+        static bool EnsureAdminRole(string role)
+        {
+            if (IsAdminRole(role))
+            {
+                return true;
+            }
+
+            Console.WriteLine("Відмова в доступі: ця дія дозволена лише користувачам із роллю «адміністратор».");
+            return false;
         }
 
         static void RunCharacterCodesExperiment()
@@ -577,28 +600,50 @@ namespace CarShowroom_Okogrib
 
         static void ShowMenu(string currentUserName, string currentRole)
         {
+            bool isAdmin = IsAdminRole(currentRole);
             Console.WriteLine($"АВТОСАЛОН (Користувач: {currentUserName} | Роль: {currentRole})");
             Console.WriteLine("1. Показати всі автомобілі");
-            Console.WriteLine("2. Додати новий автомобіль");
+            if (isAdmin)
+            {
+                Console.WriteLine("2. Додати новий автомобіль");
+            }
             Console.WriteLine("3. Пошук авто за текстовими полями (режим збігу)");
             Console.WriteLine("4. Знайти авто за діапазоном ціни");
-            Console.WriteLine("5. Змінити запис за номером");
-            Console.WriteLine("6. Видалити запис за номером");
+            if (isAdmin)
+            {
+                Console.WriteLine("5. Змінити запис за номером");
+                Console.WriteLine("6. Видалити запис за номером");
+            }
             Console.WriteLine("7. Підсумки (один прохід)");
-            Console.WriteLine("8. Заповнити базу тестовими даними");
+            if (isAdmin)
+            {
+                Console.WriteLine("8. Заповнити базу тестовими даними");
+            }
             Console.WriteLine("9. Про програму");
             Console.WriteLine("10. Таблиця вартості авто залежно від пробігу");
             Console.WriteLine("11. Зведена таблиця наявності та продажу машин");
-            Console.WriteLine("12. Додати ціну автомобіля до бази");
+            if (isAdmin)
+            {
+                Console.WriteLine("12. Додати ціну автомобіля до бази");
+            }
             Console.WriteLine("13. Показати список цін автомобілів");
-            Console.WriteLine("14. Видалити ціну за номером");
+            if (isAdmin)
+            {
+                Console.WriteLine("14. Видалити ціну за номером");
+            }
             Console.WriteLine("15. Показати статистику та найдорожче авто");
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
             Console.WriteLine("17. Довідник моделей (перегляд)");
-            Console.WriteLine("18. Додати позицію до довідника моделей");
-            Console.WriteLine("19. Увімкнути/вимкнути позицію довідника");
+            if (isAdmin)
+            {
+                Console.WriteLine("18. Додати позицію до довідника моделей");
+                Console.WriteLine("19. Увімкнути/вимкнути позицію довідника");
+            }
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
-            Console.WriteLine("21. Самоперевірка обробки рядків (тест ЛР 13)");
+            if (isAdmin)
+            {
+                Console.WriteLine("21. Самоперевірка обробки рядків (тест ЛР 13)");
+            }
             Console.WriteLine("22. Вийти з облікового запису");
             Console.WriteLine("23. Дослід: коди символів (Unicode) та байти в UTF-8");
             Console.WriteLine("0. Вихід із програми");
@@ -800,9 +845,14 @@ namespace CarShowroom_Okogrib
         }
 
         static void AddModelToDirectory(
-            int[] dirIds, string[] dirNames, bool[] dirActive,
+            string currentRole, int[] dirIds, string[] dirNames, bool[] dirActive,
             ref int dirCount, ref int nextDirId, int capacity)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (dirCount == capacity)
             {
                 Console.WriteLine("Довідник заповнений.");
@@ -828,8 +878,13 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"Додано позицію №{dirIds[dirCount - 1]}: \"{name}\".");
         }
 
-        static void ToggleModelActive(int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
+        static void ToggleModelActive(string currentRole, int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (dirCount == 0)
             {
                 Console.WriteLine("Довідник моделей порожній.");
@@ -1003,10 +1058,15 @@ namespace CarShowroom_Okogrib
         }
 
         static void DeleteCarById(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            string currentRole, int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
             ref int count)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -1166,10 +1226,15 @@ namespace CarShowroom_Okogrib
         }
 
         static void EditCarById(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            string currentRole, int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
             int count, int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (count == 0)
             {
                 Console.WriteLine("Сховище порожнє.");
@@ -1410,11 +1475,16 @@ namespace CarShowroom_Okogrib
         }
 
         static void AddCar(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            string currentRole, int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
             ref int count, ref int nextId, int capacity,
             int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (count == capacity)
             {
                 Console.WriteLine("Сховище заповнене, видаліть щось зайве.");
@@ -1460,10 +1530,15 @@ namespace CarShowroom_Okogrib
         }
 
         static void SeedSampleCars(
-            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            string currentRole, int[] ids, string[] vins, string[] brands, int[] modelCodes,
             int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
             ref int count, ref int nextId, int capacity)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             string[] sampleVins = { "WBA3A5C51DF102938", "JTDKB20U893481204", "WAUZZZ8K9DA194821", "1HGCM82633A004352", "WDD2050401R112233", "5YJ3E1EA7JF049182" };
             string[] sampleBrands = { "BMW", "Toyota", "Audi", "Honda", "Mercedes", "Tesla" };
             int[] sampleModels = { 1, 2, 1, 3, 2, 6 };
@@ -1606,8 +1681,13 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"  Після виклику методу: testPrices[0] = {testPrices[0]:F2}");
         }
 
-        static void AddPrice(double[] values, ref int count, double newValue, int capacity)
+        static void AddPrice(string currentRole, double[] values, ref int count, double newValue, int capacity)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (count == capacity)
             {
                 Console.WriteLine("Помилка: масив заповнений, місця більше немає.");
@@ -1618,8 +1698,13 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("Ціну успішно додано.");
         }
 
-        static void RemoveAt(double[] values, ref int count, int index)
+        static void RemoveAt(string currentRole, double[] values, ref int count, int index)
         {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
             if (index < 0 || index >= count)
             {
                 Console.WriteLine("Помилка: неправильний номер елемента. Змін не виконано.");
