@@ -189,7 +189,7 @@ namespace CarShowroom_Okogrib
                         Pause();
                         break;
                     case "21":
-                        RunSelfTest();
+                        RunSelfTest(currentRole);
                         Pause();
                         break;
                     case "22":
@@ -610,30 +610,30 @@ namespace CarShowroom_Okogrib
             return false;
         }
 
-        static void RunSelfTest()
+        static void RunSelfTest(string currentRole)
         {
-            Console.WriteLine("САМОПЕРЕВІРКА ФУНКЦІЙ ОБРОБКИ РЯДКІВ (ЛР 13)");
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
+            Console.WriteLine("САМОПЕРЕВІРКА (ЛР 13 ТА ЛР 14)");
 
             string rawBrand = "  bmw   m3   coupe  ";
             string normalizedBrand = Normalize(rawBrand);
-            Console.WriteLine($"1. Normalize(\"{rawBrand}\") -> \"{normalizedBrand}\" (очікувалось: \"bmw m3 coupe\")");
+            Console.WriteLine($"1. Normalize(\"{rawBrand}\") -> \"{normalizedBrand}\"");
 
             string longName = "Mercedes-Benz AMG GT";
             string fitted = Fit(longName, 12);
-            Console.WriteLine($"2. Fit(\"{longName}\", 12) -> \"{fitted}\" (довжина: {fitted.Length}, закінчується на '…': {fitted.EndsWith("…")})");
+            Console.WriteLine($"2. Fit(\"{longName}\", 12) -> \"{fitted}\" (довжина: {fitted.Length})");
 
-            bool matchContains = IsFieldMatch("Toyota", "OYO", false);
-            bool matchStarts = IsFieldMatch("Toyota", "toy", true);
-            bool matchStartsFalse = IsFieldMatch("Toyota", "oyo", true);
-            Console.WriteLine($"3. Пошук без регістру: містить 'OYO' = {matchContains}, починається з 'toy' = {matchStarts}, починається з 'oyo' = {matchStartsFalse}");
+            int h1 = PasswordHash("pass123");
+            int h2 = PasswordHash("pass123");
+            int h3 = PasswordHash("123pass");
+            Console.WriteLine($"3. Відбитки паролів: \"pass123\" = {h1}, повторно = {h2}, \"123pass\" = {h3}");
 
-            string[] testVins = { "WBA3A5C51DF102938" };
-            string[] testBrands = { "BMW" };
-            int[] testModels = { 1 };
-            int[] testYears = { 2021 };
-            bool dupVin = HasDuplicateVin(testVins, 1, "wba3a5c51df102938");
-            bool dupSig = HasDuplicateCarSignature(testBrands, testModels, testYears, 1, "bmw", 1, 2021);
-            Console.WriteLine($"4. Перевірка дублікатів без регістру: за VIN = {dupVin}, за (Марка+Модель+Рік) = {dupSig}");
+            string cyrWord = "Привіт";
+            Console.WriteLine($"4. «{cyrWord}»: символів = {cyrWord.Length}, байтів UTF-8 = {Encoding.UTF8.GetByteCount(cyrWord)}");
         }
 
         static void ShowMenu(string currentUserName, string currentRole)
@@ -680,7 +680,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
             if (isAdmin)
             {
-                Console.WriteLine("21. Самоперевірка обробки рядків (тест ЛР 13)");
+                Console.WriteLine("21. Самоперевірка функцій (ЛР 13–14)");
             }
             Console.WriteLine("22. Вийти з облікового запису");
             Console.WriteLine("23. Дослід: коди символів (Unicode) та байти в UTF-8");
