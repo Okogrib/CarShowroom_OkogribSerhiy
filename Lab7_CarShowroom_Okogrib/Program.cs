@@ -44,14 +44,50 @@ namespace CarShowroom_Okogrib
             bool[] userActive = new bool[UserCapacity];
             int userCount = 0;
             int nextUserId = 1;
+            int currentUserIndex = -1;
 
             SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
             EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
 
             while (running)
             {
-                ShowMenu();
-                string choice = Console.ReadLine();
+                if (currentUserIndex == -1)
+                {
+                    ShowAuthMenu();
+                    string authChoice = Normalize(Console.ReadLine());
+                    Console.WriteLine();
+
+                    switch (authChoice)
+                    {
+                        case "1":
+                            currentUserIndex = Login(logins, passwordHashes, fullNames, roles, userActive, userCount);
+                            if (currentUserIndex == -1)
+                            {
+                                Pause();
+                            }
+                            else
+                            {
+                                Pause();
+                            }
+                            break;
+                        case "2":
+                            Register(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+                            Pause();
+                            break;
+                        case "0":
+                            running = false;
+                            Console.WriteLine("Роботу програми завершено. До побачення!");
+                            break;
+                        default:
+                            Console.WriteLine("Помилка: оберіть 1, 2 або 0.");
+                            Pause();
+                            break;
+                    }
+                    continue;
+                }
+
+                ShowMenu(fullNames[currentUserIndex], roles[currentUserIndex]);
+                string choice = Normalize(Console.ReadLine());
                 Console.WriteLine();
 
                 switch (choice)
@@ -155,9 +191,123 @@ namespace CarShowroom_Okogrib
                         RunSelfTest();
                         Pause();
                         break;
+                    case "22":
+                        Console.WriteLine($"Ви вийшли з облікового запису {logins[currentUserIndex]}.");
+                        currentUserIndex = -1;
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
+            }
+        }
+
+        static void ShowAuthMenu()
+        {
+            Console.WriteLine("АВТОСАЛОН — АВТОРИЗАЦІЯ");
+            Console.WriteLine("1. Увійти");
+            Console.WriteLine("2. Зареєструватися");
+            Console.WriteLine("0. Вихід");
+            Console.Write("Оберіть дію: ");
+        }
+
+        static bool Register(
+            int[] userIds, string[] logins, int[] passwordHashes, string[] fullNames,
+            string[] roles, bool[] userActive, ref int userCount, ref int nextUserId, int capacity)
+        {
+            if (userCount >= capacity)
+            {
+                Console.WriteLine("Більше користувачів додати не можна.");
+                return false;
+            }
+
+            Console.WriteLine("РЕЄСТРАЦІЯ НОВОГО КОРИСТУВАЧА");
+            string login = ReadLoginField("Логін (3..20 символів, латиниця/цифри/підкреслення): ", 3, 20);
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase))
+                {
+                    Console.WriteLine("Такий логін уже зайнятий.");
+                    return false;
+                }
+            }
+
+            string password = ReadPassword("Пароль (мінімум 4 символи): ");
+            if (password.Length < 4)
+            {
+                Console.WriteLine("Пароль закороткий. Потрібно щонайменше 4 символи.");
+                return false;
+            }
+
+            string fullName = ReadNameField("Прізвище та ім'я (2..40 символів): ", 2, 40);
+
+            userIds[userCount] = nextUserId;
+            logins[userCount] = login;
+            passwordHashes[userCount] = PasswordHash(password);
+            fullNames[userCount] = fullName;
+            roles[userCount] = "користувач";
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
+
+            Console.WriteLine($"Користувача «{login}» створено з роллю «користувач». Тепер ви можете увійти.");
+            return true;
+        }
+
+        static int Login(
+            string[] logins, int[] passwordHashes, string[] fullNames,
+            string[] roles, bool[] userActive, int userCount)
+        {
+            Console.WriteLine("ВХІД У СИСТЕМУ");
+            string login = ReadText("Логін: ");
+            string password = ReadPassword("Пароль: ");
+            int hash = PasswordHash(password);
+
+            for (int i = 0; i < userCount; i++)
+            {
+                if (string.Equals(logins[i], login, StringComparison.OrdinalIgnoreCase)
+                    && passwordHashes[i] == hash
+                    && userActive[i])
+                {
+                    Console.WriteLine($"Вітаємо, {fullNames[i]}! Роль: {roles[i]}.");
+                    return i;
+                }
+            }
+
+            Console.WriteLine("Неправильний логін або пароль.");
+            return -1;
+        }
+
+        static string ReadLoginField(string prompt, int minLength, int maxLength)
+        {
+            while (true)
+            {
+                Console.Write(prompt);
+                string normalized = Normalize(Console.ReadLine());
+                if (normalized.Length < minLength || normalized.Length > maxLength)
+                {
+                    Console.WriteLine($"Помилка! Довжина логіна має бути від {minLength} до {maxLength} символів.");
+                    continue;
+                }
+
+                bool valid = true;
+                for (int i = 0; i < normalized.Length; i++)
+                {
+                    char c = normalized[i];
+                    if (!char.IsLetterOrDigit(c) && c != '_' && c != '-' && c != '.')
+                    {
+                        valid = false;
+                        break;
+                    }
+                }
+
+                if (!valid)
+                {
+                    Console.WriteLine("Помилка! У логіні дозволені лише літери, цифри, крапка, дефіс і підкреслення.");
+                    continue;
+                }
+
+                return normalized;
             }
         }
 
@@ -382,9 +532,9 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"4. Перевірка дублікатів без регістру: за VIN = {dupVin}, за (Марка+Модель+Рік) = {dupSig}");
         }
 
-        static void ShowMenu()
+        static void ShowMenu(string currentUserName, string currentRole)
         {
-            Console.WriteLine("АВТОСАЛОН");
+            Console.WriteLine($"АВТОСАЛОН (Користувач: {currentUserName} | Роль: {currentRole})");
             Console.WriteLine("1. Показати всі автомобілі");
             Console.WriteLine("2. Додати новий автомобіль");
             Console.WriteLine("3. Пошук авто за текстовими полями (режим збігу)");
@@ -406,7 +556,8 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("19. Увімкнути/вимкнути позицію довідника");
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
             Console.WriteLine("21. Самоперевірка обробки рядків (тест ЛР 13)");
-            Console.WriteLine("0. Вихід");
+            Console.WriteLine("22. Вийти з облікового запису");
+            Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
 
@@ -1604,7 +1755,7 @@ namespace CarShowroom_Okogrib
 
         static void Pause()
         {
-            Console.WriteLine("\nНатисніть будь-яку клавішу для повернення в меню.");
+            Console.WriteLine("\nНатисніть будь-яку клавішу для продовження.");
             Console.ReadKey(true);
             Console.Clear();
         }
