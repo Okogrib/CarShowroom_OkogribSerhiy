@@ -35,7 +35,18 @@ namespace CarShowroom_Okogrib
             int modelDirCount = 0;
             int nextModelDirId = 1;
 
+            const int UserCapacity = 20;
+            int[] userIds = new int[UserCapacity];
+            string[] logins = new string[UserCapacity];
+            int[] passwordHashes = new int[UserCapacity];
+            string[] fullNames = new string[UserCapacity];
+            string[] roles = new string[UserCapacity];
+            bool[] userActive = new bool[UserCapacity];
+            int userCount = 0;
+            int nextUserId = 1;
+
             SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
+            EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
 
             while (running)
             {
@@ -148,6 +159,66 @@ namespace CarShowroom_Okogrib
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static int PasswordHash(string password)
+        {
+            if (password == null)
+            {
+                return 0;
+            }
+
+            int hash = 7;
+            for (int i = 0; i < password.Length; i++)
+            {
+                hash = hash * 31 + (int)password[i];
+            }
+            return hash;
+        }
+
+        static string ReadPassword(string prompt)
+        {
+            Console.Write(prompt);
+            string password = "";
+            while (true)
+            {
+                ConsoleKeyInfo key = Console.ReadKey(true);
+                if (key.Key == ConsoleKey.Enter)
+                {
+                    Console.WriteLine();
+                    return password;
+                }
+                if (key.Key == ConsoleKey.Backspace)
+                {
+                    if (password.Length > 0)
+                    {
+                        password = password.Substring(0, password.Length - 1);
+                        Console.Write("\b \b");
+                    }
+                    continue;
+                }
+                password += key.KeyChar;
+                Console.Write("*");
+            }
+        }
+
+        static void EnsureDefaultAdmin(
+            int[] userIds, string[] logins, int[] passwordHashes, string[] fullNames,
+            string[] roles, bool[] userActive, ref int userCount, ref int nextUserId, int capacity)
+        {
+            if (userCount > 0 || capacity <= 0)
+            {
+                return;
+            }
+
+            userIds[userCount] = nextUserId;
+            logins[userCount] = "admin";
+            passwordHashes[userCount] = PasswordHash("admin123");
+            fullNames[userCount] = "Адміністратор Системи";
+            roles[userCount] = "адміністратор";
+            userActive[userCount] = true;
+            userCount++;
+            nextUserId++;
         }
 
         static string Normalize(string input)
