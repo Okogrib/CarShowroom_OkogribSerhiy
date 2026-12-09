@@ -211,6 +211,10 @@ namespace CarShowroom_Okogrib
                         ChangePassword(logins, passwordHashes, currentUserIndex);
                         Pause();
                         break;
+                    case "25":
+                        SaveRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
@@ -220,6 +224,48 @@ namespace CarShowroom_Okogrib
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static string CarRecordToLine(
+            int id, string vin, string brand, int modelCode,
+            int year, int mileage, string color, double price, bool sold)
+        {
+            return id + ";"
+                + vin + ";"
+                + brand + ";"
+                + modelCode + ";"
+                + year + ";"
+                + mileage + ";"
+                + color + ";"
+                + price.ToString(CultureInfo.InvariantCulture) + ";"
+                + (sold ? "1" : "0");
+        }
+
+        static bool SaveRecords(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int carsCount)
+        {
+            string path = PathTo("records.txt");
+            string[] lines = new string[carsCount];
+            for (int i = 0; i < carsCount; i++)
+            {
+                lines[i] = CarRecordToLine(
+                    ids[i], vins[i], brands[i], modelCodes[i],
+                    years[i], mileages[i], colors[i], prices[i], isSold[i]);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено записів авто: {carsCount} (файл: {path}).");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
+                return false;
+            }
         }
 
         static void ChangePassword(string[] logins, int[] passwordHashes, int currentUserIndex)
@@ -663,7 +709,7 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine("5. Змінити запис за номером");
                 Console.WriteLine("6. Видалити запис за номером");
             }
-            Console.WriteLine("7. Підсумки (один прохід)");
+            Console.WriteLine("7. Підсумки");
             if (isAdmin)
             {
                 Console.WriteLine("8. Заповнити базу тестовими даними");
@@ -682,7 +728,7 @@ namespace CarShowroom_Okogrib
             }
             Console.WriteLine("15. Показати статистику та найдорожче авто");
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
-            Console.WriteLine("17. Довідник моделей (перегляд)");
+            Console.WriteLine("17. Довідник моделей");
             if (isAdmin)
             {
                 Console.WriteLine("18. Додати позицію до довідника моделей");
@@ -691,11 +737,12 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
             if (isAdmin)
             {
-                Console.WriteLine("21. Самоперевірка функцій (ЛР 13–14)");
+                Console.WriteLine("21. Самоперевірка функцій");
             }
             Console.WriteLine("22. Вийти з облікового запису");
-            Console.WriteLine("23. Дослід: коди символів (Unicode) та байти в UTF-8");
+            Console.WriteLine("23. Дослід: коди символів та байти в UTF-8");
             Console.WriteLine("24. Змінити пароль");
+            Console.WriteLine("25. Зберегти записи у файл");
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
