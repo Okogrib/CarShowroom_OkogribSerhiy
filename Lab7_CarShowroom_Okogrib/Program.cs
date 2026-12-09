@@ -296,6 +296,10 @@ namespace CarShowroom_Okogrib
                             ref currentUserIndex, ref dirty);
                         Pause();
                         break;
+                    case "29":
+                        RunPersistenceSelfTest(currentRole);
+                        Pause();
+                        break;
                     case "0":
                         if (dirty)
                         {
@@ -521,7 +525,7 @@ namespace CarShowroom_Okogrib
                 }
 
                 string login = Normalize(parts[1]);
-                if (login.Length < 3 || login.Length > 20)
+                if (login.Length < 3 || login.Length > 20 || login.Contains(";"))
                 {
                     skipped++;
                     continue;
@@ -794,6 +798,25 @@ namespace CarShowroom_Okogrib
             nextId = maxId + 1;
             Console.WriteLine($"Завантажено записів авто: {carsCount} (пропущено некоректних рядків: {skipped}).");
             return true;
+        }
+
+        static void RunPersistenceSelfTest(string currentRole)
+        {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
+            Console.WriteLine("САМОПЕРЕВІРКА ЗБЕРЕЖЕННЯ Й ЗАВАНТАЖЕННЯ (ЛР 15)");
+            string carLine = CarRecordToLine(1, "WBA3A5C51DF102938", "BMW", 1, 2021, 45, "Чорний", 34.50, true);
+            string dirLine = ModelDirRecordToLine(1, "Седан", true);
+            string userLine = UserRecordToLine(1, "admin", PasswordHash("admin123"), "Адміністратор Системи", "адміністратор", true);
+
+            Console.WriteLine($"1. Шлях до records.txt: {PathTo("records.txt")}");
+            Console.WriteLine($"2. Рядок авто (9 полів): {carLine}");
+            Console.WriteLine($"3. Рядок довідника (3 поля): {dirLine}");
+            Console.WriteLine($"4. Рядок користувача (6 полів): {userLine}");
+            Console.WriteLine($"5. Захист від ';' у назві: LooksLikeName(\"BMW;Test\") = {LooksLikeName("BMW;Test")}");
         }
 
         static bool ChangePassword(string[] logins, int[] passwordHashes, int currentUserIndex)
@@ -1099,7 +1122,7 @@ namespace CarShowroom_Okogrib
 
         static bool LooksLikeName(string value)
         {
-            if (string.IsNullOrEmpty(value))
+            if (string.IsNullOrEmpty(value) || value.Contains(";"))
             {
                 return false;
             }
@@ -1123,7 +1146,7 @@ namespace CarShowroom_Okogrib
 
         static bool LooksLikeVin(string value)
         {
-            if (string.IsNullOrEmpty(value) || value.Length < 5 || value.Length > 25)
+            if (string.IsNullOrEmpty(value) || value.Length < 5 || value.Length > 25 || value.Contains(";"))
             {
                 return false;
             }
@@ -1239,7 +1262,7 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine("5. Змінити запис за номером");
                 Console.WriteLine("6. Видалити запис за номером");
             }
-            Console.WriteLine("7. Підсумки");
+            Console.WriteLine("7. Підсумки (один прохід)");
             if (isAdmin)
             {
                 Console.WriteLine("8. Заповнити базу тестовими даними");
@@ -1258,7 +1281,7 @@ namespace CarShowroom_Okogrib
             }
             Console.WriteLine("15. Показати статистику та найдорожче авто");
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
-            Console.WriteLine("17. Довідник моделей");
+            Console.WriteLine("17. Довідник моделей (перегляд)");
             if (isAdmin)
             {
                 Console.WriteLine("18. Додати позицію до довідника моделей");
@@ -1267,15 +1290,19 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("20. Зведена таблиця (модель × статус продажу)");
             if (isAdmin)
             {
-                Console.WriteLine("21. Самоперевірка функцій");
+                Console.WriteLine("21. Самоперевірка функцій (ЛР 13–14)");
             }
             Console.WriteLine("22. Вийти з облікового запису");
-            Console.WriteLine("23. Дослід: коди символів та байти в UTF-8");
+            Console.WriteLine("23. Дослід: коди символів (Unicode) та байти в UTF-8");
             Console.WriteLine("24. Змінити пароль");
-            Console.WriteLine("25. Зберегти записи у файл");
-            Console.WriteLine("26. Завантажити записи з файлу");
+            Console.WriteLine("25. Зберегти записи у файл (records.txt)");
+            Console.WriteLine("26. Завантажити записи з файлу (records.txt)");
             Console.WriteLine("27. Зберегти всі дані (довідник, авто, користувачі)");
             Console.WriteLine("28. Завантажити всі дані з файлів");
+            if (isAdmin)
+            {
+                Console.WriteLine("29. Самоперевірка збереження й завантаження (ЛР 15)");
+            }
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
@@ -1761,6 +1788,11 @@ namespace CarShowroom_Okogrib
                 {
                     return currentValue;
                 }
+                if (normalized.Contains(";"))
+                {
+                    Console.WriteLine("Помилка! Символ «;» заборонений.");
+                    continue;
+                }
                 if (normalized.Length < minLength)
                 {
                     Console.WriteLine($"Помилка! Треба щонайменше {minLength} символи.");
@@ -2222,6 +2254,11 @@ namespace CarShowroom_Okogrib
             {
                 Console.Write(prompt);
                 string normalized = Normalize(Console.ReadLine());
+                if (normalized.Contains(";"))
+                {
+                    Console.WriteLine("Помилка! Символ «;» заборонений.");
+                    continue;
+                }
                 if (normalized.Length < minLength)
                 {
                     Console.WriteLine($"Помилка! Треба щонайменше {minLength} символи.");
