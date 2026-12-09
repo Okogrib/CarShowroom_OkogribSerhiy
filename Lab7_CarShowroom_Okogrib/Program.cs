@@ -1,4 +1,6 @@
 ﻿using System;
+using System.Globalization;
+using System.IO;
 using System.Text;
 
 namespace CarShowroom_Okogrib
@@ -46,6 +48,10 @@ namespace CarShowroom_Okogrib
             int userCount = 0;
             int nextUserId = 1;
             int currentUserIndex = -1;
+
+            Console.WriteLine($"Каталог файлів даних: {AppContext.BaseDirectory}");
+            Console.WriteLine($"Шлях до файлу записів: {PathTo("records.txt")}");
+            Console.WriteLine();
 
             SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
             EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
@@ -209,6 +215,11 @@ namespace CarShowroom_Okogrib
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static string PathTo(string name)
+        {
+            return Path.Combine(AppContext.BaseDirectory, name);
         }
 
         static void ChangePassword(string[] logins, int[] passwordHashes, int currentUserIndex)
