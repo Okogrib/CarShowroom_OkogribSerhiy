@@ -55,6 +55,8 @@ namespace CarShowroom_Okogrib
 
             SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
             EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+            LoadRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirCount);
+            Console.WriteLine();
 
             while (running)
             {
@@ -215,6 +217,10 @@ namespace CarShowroom_Okogrib
                         SaveRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
                         Pause();
                         break;
+                    case "26":
+                        LoadRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirCount);
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
@@ -266,6 +272,136 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine($"Не вдалося зберегти записи: {e.Message}");
                 return false;
             }
+        }
+
+        static bool LoadRecords(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int carsCount, ref int nextId, int capacity,
+            int[] dirIds, int dirCount)
+        {
+            string path = PathTo("records.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл записів records.txt не знайдено, починаємо з порожнього сховища.");
+                return false;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати records.txt: {e.Message}");
+                return false;
+            }
+
+            carsCount = 0;
+            int skipped = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+                if (carsCount == capacity)
+                {
+                    Console.WriteLine("Досягнуто межі місткості масиву записів, решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 9)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), out int id) || id <= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string vin = Normalize(parts[1]).ToUpper();
+                string brand = Normalize(parts[2]);
+                if (!LooksLikeVin(vin) || !LooksLikeName(brand))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[3].Trim(), out int modelCode) || FindModelIndexById(dirIds, dirCount, modelCode) == -1)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[4].Trim(), out int year) || year < 1990 || year > 2026)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[5].Trim(), out int mileage) || mileage < 0 || mileage > 1000)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string color = Normalize(parts[6]);
+                if (!LooksLikeName(color))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!double.TryParse(parts[7].Trim(), NumberStyles.Float, CultureInfo.InvariantCulture, out double price) || price < 1 || price > 500)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string soldRaw = parts[8].Trim().ToLower();
+                bool sold;
+                if (soldRaw == "1" || soldRaw == "true" || soldRaw == "так")
+                {
+                    sold = true;
+                }
+                else if (soldRaw == "0" || soldRaw == "false" || soldRaw == "ні")
+                {
+                    sold = false;
+                }
+                else
+                {
+                    skipped++;
+                    continue;
+                }
+
+                ids[carsCount] = id;
+                vins[carsCount] = vin;
+                brands[carsCount] = brand;
+                modelCodes[carsCount] = modelCode;
+                years[carsCount] = year;
+                mileages[carsCount] = mileage;
+                colors[carsCount] = color;
+                prices[carsCount] = price;
+                isSold[carsCount] = sold;
+                carsCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            nextId = maxId + 1;
+            Console.WriteLine($"Завантажено записів авто: {carsCount} (пропущено некоректних рядків: {skipped}).");
+            return true;
         }
 
         static void ChangePassword(string[] logins, int[] passwordHashes, int currentUserIndex)
@@ -743,6 +879,7 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("23. Дослід: коди символів та байти в UTF-8");
             Console.WriteLine("24. Змінити пароль");
             Console.WriteLine("25. Зберегти записи у файл");
+            Console.WriteLine("26. Завантажити записи з файлу");
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
