@@ -53,8 +53,16 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"Шлях до файлу записів: {PathTo("records.txt")}");
             Console.WriteLine();
 
-            SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
-            EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+            if (!LoadModelDirectory(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity))
+            {
+                SeedSampleModelCodes(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity);
+            }
+
+            if (!LoadUsers(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity))
+            {
+                EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity);
+            }
+
             LoadRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirCount);
             Console.WriteLine();
 
@@ -221,6 +229,21 @@ namespace CarShowroom_Okogrib
                         LoadRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirCount);
                         Pause();
                         break;
+                    case "27":
+                        SaveAll(
+                            modelDirIds, modelDirNames, modelDirActive, modelDirCount,
+                            userIds, logins, passwordHashes, fullNames, roles, userActive, userCount,
+                            ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+                        Pause();
+                        break;
+                    case "28":
+                        LoadAll(
+                            modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity,
+                            userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, UserCapacity,
+                            ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity,
+                            ref currentUserIndex);
+                        Pause();
+                        break;
                     case "0": running = false; Console.WriteLine("Роботу програми завершено. До побачення!"); break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
@@ -230,6 +253,301 @@ namespace CarShowroom_Okogrib
         static string PathTo(string name)
         {
             return Path.Combine(AppContext.BaseDirectory, name);
+        }
+
+        static string ModelDirRecordToLine(int id, string name, bool active)
+        {
+            return id + ";" + name + ";" + (active ? "1" : "0");
+        }
+
+        static bool SaveModelDirectory(int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount)
+        {
+            string path = PathTo("categories.txt");
+            string[] lines = new string[dirCount];
+            for (int i = 0; i < dirCount; i++)
+            {
+                lines[i] = ModelDirRecordToLine(dirIds[i], dirNames[i], dirActive[i]);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено позицій довідника: {dirCount} (файл: {path}).");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти довідник моделей: {e.Message}");
+                return false;
+            }
+        }
+
+        static bool LoadModelDirectory(
+            int[] dirIds, string[] dirNames, bool[] dirActive,
+            ref int dirCount, ref int nextDirId, int capacity)
+        {
+            string path = PathTo("categories.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл довідника categories.txt не знайдено, використовуємо стандартні позиції.");
+                return false;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати categories.txt: {e.Message}");
+                return false;
+            }
+
+            dirCount = 0;
+            int skipped = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+                if (dirCount == capacity)
+                {
+                    Console.WriteLine("Досягнуто межі місткості довідника моделей, решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 3)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), out int id) || id <= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string name = Normalize(parts[1]);
+                if (!LooksLikeName(name))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string activeRaw = parts[2].Trim().ToLower();
+                bool active;
+                if (activeRaw == "1" || activeRaw == "true" || activeRaw == "так")
+                {
+                    active = true;
+                }
+                else if (activeRaw == "0" || activeRaw == "false" || activeRaw == "ні")
+                {
+                    active = false;
+                }
+                else
+                {
+                    skipped++;
+                    continue;
+                }
+
+                dirIds[dirCount] = id;
+                dirNames[dirCount] = name;
+                dirActive[dirCount] = active;
+                dirCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            nextDirId = maxId + 1;
+            Console.WriteLine($"Завантажено позицій довідника: {dirCount} (пропущено некоректних рядків: {skipped}).");
+            return true;
+        }
+
+        static string UserRecordToLine(int id, string login, int passwordHash, string fullName, string role, bool active)
+        {
+            return id + ";" + login + ";" + passwordHash + ";" + fullName + ";" + role + ";" + (active ? "1" : "0");
+        }
+
+        static bool SaveUsers(
+            int[] userIds, string[] logins, int[] passwordHashes, string[] fullNames,
+            string[] roles, bool[] userActive, int userCount)
+        {
+            string path = PathTo("users.txt");
+            string[] lines = new string[userCount];
+            for (int i = 0; i < userCount; i++)
+            {
+                lines[i] = UserRecordToLine(userIds[i], logins[i], passwordHashes[i], fullNames[i], roles[i], userActive[i]);
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Збережено користувачів: {userCount} (файл: {path}).");
+                return true;
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося зберегти користувачів: {e.Message}");
+                return false;
+            }
+        }
+
+        static bool LoadUsers(
+            int[] userIds, string[] logins, int[] passwordHashes, string[] fullNames,
+            string[] roles, bool[] userActive, ref int userCount, ref int nextUserId, int capacity)
+        {
+            string path = PathTo("users.txt");
+            if (!File.Exists(path))
+            {
+                Console.WriteLine("Файл користувачів users.txt не знайдено, створюємо стандартного адміністратора.");
+                return false;
+            }
+
+            string[] lines;
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати users.txt: {e.Message}");
+                return false;
+            }
+
+            userCount = 0;
+            int skipped = 0;
+            int maxId = 0;
+
+            for (int i = 0; i < lines.Length; i++)
+            {
+                if (lines[i].Trim().Length == 0)
+                {
+                    continue;
+                }
+                if (userCount == capacity)
+                {
+                    Console.WriteLine("Досягнуто межі місткості масиву користувачів, решту рядків пропущено.");
+                    break;
+                }
+
+                string[] parts = lines[i].Split(';');
+                if (parts.Length != 6)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[0].Trim(), out int id) || id <= 0)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string login = Normalize(parts[1]);
+                if (login.Length < 3 || login.Length > 20)
+                {
+                    skipped++;
+                    continue;
+                }
+
+                if (!int.TryParse(parts[2].Trim(), out int hash))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string fullName = Normalize(parts[3]);
+                if (!LooksLikeName(fullName))
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string role = Normalize(parts[4]).ToLower();
+                if (role != "адміністратор" && role != "користувач")
+                {
+                    skipped++;
+                    continue;
+                }
+
+                string activeRaw = parts[5].Trim().ToLower();
+                bool active;
+                if (activeRaw == "1" || activeRaw == "true" || activeRaw == "так")
+                {
+                    active = true;
+                }
+                else if (activeRaw == "0" || activeRaw == "false" || activeRaw == "ні")
+                {
+                    active = false;
+                }
+                else
+                {
+                    skipped++;
+                    continue;
+                }
+
+                userIds[userCount] = id;
+                logins[userCount] = login;
+                passwordHashes[userCount] = hash;
+                fullNames[userCount] = fullName;
+                roles[userCount] = role;
+                userActive[userCount] = active;
+                userCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            nextUserId = maxId + 1;
+            Console.WriteLine($"Завантажено користувачів: {userCount} (пропущено некоректних рядків: {skipped}).");
+            return true;
+        }
+
+        static void SaveAll(
+            int[] dirIds, string[] dirNames, bool[] dirActive, int dirCount,
+            int[] userIds, string[] logins, int[] passwordHashes, string[] fullNames, string[] roles, bool[] userActive, int userCount,
+            int[] ids, string[] vins, string[] brands, int[] modelCodes, int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold, int carsCount)
+        {
+            Console.WriteLine("ЗБЕРЕЖЕННЯ ВСІХ ДАНИХ");
+            SaveModelDirectory(dirIds, dirNames, dirActive, dirCount);
+            SaveUsers(userIds, logins, passwordHashes, fullNames, roles, userActive, userCount);
+            SaveRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount);
+        }
+
+        static void LoadAll(
+            int[] dirIds, string[] dirNames, bool[] dirActive, ref int dirCount, ref int nextDirId, int dirCapacity,
+            int[] userIds, string[] logins, int[] passwordHashes, string[] fullNames, string[] roles, bool[] userActive, ref int userCount, ref int nextUserId, int userCapacity,
+            int[] ids, string[] vins, string[] brands, int[] modelCodes, int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold, ref int carsCount, ref int nextId, int carsCapacity,
+            ref int currentUserIndex)
+        {
+            Console.WriteLine("ЗАВАНТАЖЕННЯ ВСІХ ДАНИХ");
+            if (!LoadModelDirectory(dirIds, dirNames, dirActive, ref dirCount, ref nextDirId, dirCapacity))
+            {
+                dirCount = 0;
+                nextDirId = 1;
+                SeedSampleModelCodes(dirIds, dirNames, dirActive, ref dirCount, ref nextDirId, dirCapacity);
+            }
+
+            if (!LoadUsers(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, userCapacity))
+            {
+                userCount = 0;
+                nextUserId = 1;
+                EnsureDefaultAdmin(userIds, logins, passwordHashes, fullNames, roles, userActive, ref userCount, ref nextUserId, userCapacity);
+            }
+            currentUserIndex = -1;
+
+            LoadRecords(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, carsCapacity, dirIds, dirCount);
         }
 
         static string CarRecordToLine(
@@ -864,7 +1182,7 @@ namespace CarShowroom_Okogrib
             }
             Console.WriteLine("15. Показати статистику та найдорожче авто");
             Console.WriteLine("16. Дослід: передавання за значенням та посиланням");
-            Console.WriteLine("17. Довідник моделей");
+            Console.WriteLine("17. Довідник моделей (перегляд)");
             if (isAdmin)
             {
                 Console.WriteLine("18. Додати позицію до довідника моделей");
@@ -880,6 +1198,8 @@ namespace CarShowroom_Okogrib
             Console.WriteLine("24. Змінити пароль");
             Console.WriteLine("25. Зберегти записи у файл");
             Console.WriteLine("26. Завантажити записи з файлу");
+            Console.WriteLine("27. Зберегти всі дані (довідник, авто, користувачі)");
+            Console.WriteLine("28. Завантажити всі дані з файлів");
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
