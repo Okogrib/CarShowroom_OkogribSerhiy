@@ -7,6 +7,26 @@ namespace CarShowroom_Okogrib
 {
     internal class Program
     {
+        const string CsvSeparator = ";";
+        static string Escape(string value)
+        {
+            if (value == null)
+            {
+                return "";
+            }
+
+            bool needQuotes = value.Contains(CsvSeparator)
+                || value.Contains("\"")
+                || value.Contains("\n")
+                || value.Contains("\r");
+
+            if (!needQuotes)
+            {
+                return value;
+            }
+
+            return "\"" + value.Replace("\"", "\"\"") + "\"";
+        }
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
