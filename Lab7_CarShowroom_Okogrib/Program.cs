@@ -502,6 +502,21 @@ namespace CarShowroom_Okogrib
             {
                 lines = File.ReadAllLines(path, Encoding.UTF8);
             }
+            catch (FileNotFoundException)
+            {
+                Console.WriteLine($"Файл CSV не знайдено: {path}");
+                return false;
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Каталог файлу CSV не знайдено: {path}");
+                return false;
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Немає прав доступу для читання файлу CSV: {path}");
+                return false;
+            }
             catch (IOException e)
             {
                 Console.WriteLine($"Не вдалося прочитати файл CSV: {e.Message}");
@@ -554,6 +569,7 @@ namespace CarShowroom_Okogrib
             int readDataLines = 0;
             int acceptedCount = 0;
             int rejectedCount = 0;
+            int overflowCount = 0;
             int maxId = replaceMode ? 0 : (tempNextId - 1);
             string[] rejectReasons = new string[lines.Length];
 
@@ -700,7 +716,7 @@ namespace CarShowroom_Okogrib
 
                 if (tempCount >= capacity)
                 {
-                    rejectReasons[rejectedCount++] = $"рядок {lineNumber}: перевищено місткість сховища ({capacity})";
+                    overflowCount++;
                     continue;
                 }
 
@@ -747,6 +763,10 @@ namespace CarShowroom_Okogrib
             {
                 Console.WriteLine($"  - {rejectReasons[i]}");
             }
+            if (overflowCount > 0)
+            {
+                Console.WriteLine($"Увага: сховище заповнене (місткість {capacity}), {overflowCount} рядків лишилося поза межами.");
+            }
 
             return acceptedCount > 0 || replaceMode;
         }
@@ -783,6 +803,14 @@ namespace CarShowroom_Okogrib
                 File.WriteAllLines(path, lines, Encoding.UTF8);
                 Console.WriteLine($"Вивантажено записів у CSV: {carsCount}");
                 Console.WriteLine($"Файл: {path}");
+            }
+            catch (DirectoryNotFoundException)
+            {
+                Console.WriteLine($"Помилка: каталог для файлу не знайдено ({path}).");
+            }
+            catch (UnauthorizedAccessException)
+            {
+                Console.WriteLine($"Помилка: немає прав на запис у файл «{path}». Можливо, файл доступний лише для читання.");
             }
             catch (IOException e)
             {
