@@ -334,6 +334,10 @@ namespace CarShowroom_Okogrib
                         }
                         Pause();
                         break;
+                    case "32":
+                        RunCsvSelfTest(currentRole);
+                        Pause();
+                        break;
                     case "0":
                         if (dirty)
                         {
@@ -353,6 +357,129 @@ namespace CarShowroom_Okogrib
                         break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
+            }
+        }
+
+        static void RunCsvSelfTest(string currentRole)
+        {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return;
+            }
+
+            Console.WriteLine("САМОПЕРЕВІРКА ЕКСПОРТУ ТА ІМПОРТУ CSV");
+
+            string sampleWithSep = "Чорний; металік";
+            string sampleWithQuotes = "Модель \"Sport\"";
+            string sampleWithNewLine = "Рядок 1\nРядок 2";
+            Console.WriteLine($"1. Escape(\"{sampleWithSep}\") -> {Escape(sampleWithSep)}");
+            Console.WriteLine($"2. Escape({sampleWithQuotes}) -> {Escape(sampleWithQuotes)}");
+            Console.WriteLine($"3. Escape(з переносом рядка) -> {Escape(sampleWithNewLine).Replace("\n", "\\n")}");
+
+            string rawCsvLine = "1;\"WBA3A5C51DF102938\";\"BMW\";\"Седан\";1;2021;45;\"Чорний; матовий\";34.50;1";
+            string[] parsed = SplitCsvLineSmart(rawCsvLine, CsvSeparator);
+            Console.WriteLine($"4. SplitCsvLineSmart полів: {parsed.Length}, колір = \"{parsed[7]}\"");
+
+            bool okTrue = TryParseBoolCsv("так", out bool bTrue);
+            bool okFalse = TryParseBoolCsv("0", out bool bFalse);
+            bool okBad = TryParseBoolCsv("можливо", out _);
+            Console.WriteLine($"5. TryParseBoolCsv: \"так\"->{okTrue}/{bTrue}, \"0\"->{okFalse}/{bFalse}, \"можливо\"->{okBad}");
+
+            string[] testLines =
+            {
+                "Номер;VIN;Марка;Модель;КодМоделі;Рік;Пробіг;Колір;Ціна;Статус",
+                "10;WBA99988877766655;BMW;Седан;1;2022;25;Чорний;39.90;так",
+                "11;BAD;BMW;Седан;1;2022;25;Чорний;39.90;так",
+                "12;WBA11122233344455;Audi;Кросовер;2;1850;25;Сірий;28.00;ні",
+                "13;WBA55566677788899;Toyota;Седан;1;2020;40;Білий;abc;1"
+            };
+
+            string tempPath = PathTo("selftest_records.csv");
+            File.WriteAllLines(tempPath, testLines, Encoding.UTF8);
+
+            int[] tIds = new int[10];
+            string[] tVins = new string[10];
+            string[] tBrands = new string[10];
+            int[] tModels = new int[10];
+            int[] tYears = new int[10];
+            int[] tMileages = new int[10];
+            string[] tColors = new string[10];
+            double[] tPrices = new double[10];
+            bool[] tSold = new bool[10];
+            int tCount = 0;
+            int tNextId = 1;
+
+            int[] dIds = { 1, 2 };
+            string[] dNames = { "Седан", "Кросовер" };
+            bool[] dActive = { true, true };
+            int dCount = 2;
+            int dNextId = 3;
+
+            int startIdx = !int.TryParse(Normalize(SplitCsvLineSmart(testLines[0], CsvSeparator)[0]), out _) ? 1 : 0;
+            int accepted = 0;
+            int rejected = 0;
+
+            for (int i = startIdx; i < testLines.Length; i++)
+            {
+                string[] parts = SplitCsvLineSmart(testLines[i], CsvSeparator);
+                if (parts.Length != 10
+                    || !int.TryParse(Normalize(parts[0]), out int id) || id <= 0
+                    || !LooksLikeVin(Normalize(parts[1]).ToUpper())
+                    || !LooksLikeName(Normalize(parts[2]))
+                    || !int.TryParse(Normalize(parts[5]), out int yr) || yr < 1990 || yr > 2026
+                    || !int.TryParse(Normalize(parts[6]), out int ml) || ml < 0 || ml > 1000
+                    || !LooksLikeName(Normalize(parts[7]))
+                    || !double.TryParse(Normalize(parts[8]), NumberStyles.Float, CultureInfo.InvariantCulture, out double pr) || pr < 1 || pr > 500
+                    || !TryParseBoolCsv(parts[9], out bool sl))
+                {
+                    rejected++;
+                    continue;
+                }
+
+                int mc = EnsureModelCodeForImport(parts[3], 0, false, dIds, dNames, dActive, ref dCount, ref dNextId, 10);
+                if (mc == -1 || HasDuplicateVin(tVins, tCount, Normalize(parts[1]).ToUpper()))
+                {
+                    rejected++;
+                    continue;
+                }
+
+                tIds[tCount] = id;
+                tVins[tCount] = Normalize(parts[1]).ToUpper();
+                tBrands[tCount] = Normalize(parts[2]);
+                tModels[tCount] = mc;
+                tYears[tCount] = yr;
+                tMileages[tCount] = ml;
+                tColors[tCount] = Normalize(parts[7]);
+                tPrices[tCount] = pr;
+                tSold[tCount] = sl;
+                tCount++;
+                tNextId = Math.Max(tNextId, id + 1);
+                accepted++;
+            }
+
+            string exportedFile = PathTo("selftest_export.csv");
+            string[] expLines = new string[tCount + 1];
+            expLines[0] = string.Join(CsvSeparator, "Номер", "VIN", "Марка", "Модель", "КодМоделі", "Рік", "Пробіг", "Колір", "Ціна", "Статус");
+            for (int i = 0; i < tCount; i++)
+            {
+                expLines[i + 1] = string.Join(CsvSeparator,
+                    tIds[i].ToString(), Escape(tVins[i]), Escape(tBrands[i]),
+                    Escape(ModelNameById(dIds, dNames, dCount, tModels[i])), tModels[i].ToString(),
+                    tYears[i].ToString(), tMileages[i].ToString(), Escape(tColors[i]),
+                    tPrices[i].ToString("F2", CultureInfo.InvariantCulture), tSold[i] ? "1" : "0");
+            }
+            File.WriteAllLines(exportedFile, expLines, Encoding.UTF8);
+
+            Console.WriteLine($"6. Тестовий імпорт: прийнято {accepted}, відкинуто {rejected} (очікувано 1 та 3).");
+            Console.WriteLine($"7. Експортовано {tCount} записів у {exportedFile} (збережено {File.Exists(exportedFile)}).");
+
+            if (File.Exists(tempPath))
+            {
+                File.Delete(tempPath);
+            }
+            if (File.Exists(exportedFile))
+            {
+                File.Delete(exportedFile);
             }
         }
 
@@ -1803,6 +1930,7 @@ namespace CarShowroom_Okogrib
             if (isAdmin)
             {
                 Console.WriteLine("31. Імпорт записів із CSV (records.csv)");
+                Console.WriteLine("32. Самоперевірка експорту та імпорту CSV");
             }
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
