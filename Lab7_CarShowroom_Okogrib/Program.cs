@@ -327,6 +327,13 @@ namespace CarShowroom_Okogrib
                         ExportCsv(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
                         Pause();
                         break;
+                    case "31":
+                        if (ImportCsv(currentRole, ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, ref carsCount, ref nextId, Capacity, modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity))
+                        {
+                            dirty = true;
+                        }
+                        Pause();
+                        break;
                     case "0":
                         if (dirty)
                         {
@@ -347,6 +354,401 @@ namespace CarShowroom_Okogrib
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
             }
+        }
+
+        static string[] SplitCsvLineSmart(string line, string separator)
+        {
+            if (line == null)
+            {
+                return new string[0];
+            }
+
+            int fieldCount = 1;
+            bool inQuotes = false;
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (c == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (!inQuotes && line.Substring(i).StartsWith(separator))
+                {
+                    fieldCount++;
+                    i += separator.Length - 1;
+                }
+            }
+
+            string[] fields = new string[fieldCount];
+            int idx = 0;
+            inQuotes = false;
+            StringBuilder current = new StringBuilder();
+
+            for (int i = 0; i < line.Length; i++)
+            {
+                char c = line[i];
+                if (c == '"')
+                {
+                    if (inQuotes && i + 1 < line.Length && line[i + 1] == '"')
+                    {
+                        current.Append('"');
+                        i++;
+                    }
+                    else
+                    {
+                        inQuotes = !inQuotes;
+                    }
+                }
+                else if (!inQuotes && line.Substring(i).StartsWith(separator))
+                {
+                    fields[idx++] = current.ToString();
+                    current.Clear();
+                    i += separator.Length - 1;
+                }
+                else
+                {
+                    current.Append(c);
+                }
+            }
+
+            if (idx < fields.Length)
+            {
+                fields[idx] = current.ToString();
+            }
+
+            return fields;
+        }
+
+        static bool TryParseBoolCsv(string raw, out bool result)
+        {
+            string norm = Normalize(raw).ToLower();
+            if (norm == "1" || norm == "true" || norm == "так" || norm == "yes")
+            {
+                result = true;
+                return true;
+            }
+            if (norm == "0" || norm == "false" || norm == "ні" || norm == "no")
+            {
+                result = false;
+                return true;
+            }
+            result = false;
+            return false;
+        }
+
+        static int EnsureModelCodeForImport(
+            string modelNameRaw, int modelCodeParsed, bool hasParsedCode,
+            int[] dirIds, string[] dirNames, bool[] dirActive, ref int dirCount, ref int nextDirId, int dirCapacity)
+        {
+            string cleanName = Normalize(modelNameRaw);
+            if (LooksLikeName(cleanName))
+            {
+                for (int i = 0; i < dirCount; i++)
+                {
+                    if (string.Equals(dirNames[i], cleanName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return dirIds[i];
+                    }
+                }
+
+                if (dirCount < dirCapacity)
+                {
+                    int newId = hasParsedCode && modelCodeParsed > 0 && FindModelIndexById(dirIds, dirCount, modelCodeParsed) == -1
+                        ? modelCodeParsed
+                        : nextDirId;
+                    dirIds[dirCount] = newId;
+                    dirNames[dirCount] = cleanName;
+                    dirActive[dirCount] = true;
+                    dirCount++;
+                    if (newId >= nextDirId)
+                    {
+                        nextDirId = newId + 1;
+                    }
+                    return newId;
+                }
+            }
+
+            if (hasParsedCode && FindModelIndexById(dirIds, dirCount, modelCodeParsed) != -1)
+            {
+                return modelCodeParsed;
+            }
+
+            return -1;
+        }
+
+        static bool ImportCsv(
+            string currentRole,
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            ref int carsCount, ref int nextId, int capacity,
+            int[] dirIds, string[] dirNames, bool[] dirActive, ref int dirCount, ref int nextDirId, int dirCapacity)
+        {
+            if (!EnsureAdminRole(currentRole))
+            {
+                return false;
+            }
+
+            string path = PathTo("records.csv");
+            string[] lines;
+
+            try
+            {
+                lines = File.ReadAllLines(path, Encoding.UTF8);
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося прочитати файл CSV: {e.Message}");
+                return false;
+            }
+
+            Console.WriteLine("Оберіть режим імпорту:");
+            Console.WriteLine("1. Додати прочитане до наявних записів");
+            Console.WriteLine("2. Замінити прочитаним усе сховище");
+            int mode = ReadInt("Ваш вибір (1 або 2): ", 1, 2);
+            bool replaceMode = mode == 2;
+            Console.WriteLine();
+
+            int startIndex = 0;
+            if (lines.Length > 0)
+            {
+                string[] firstFields = SplitCsvLineSmart(lines[0], CsvSeparator);
+                if (firstFields.Length > 0 && !int.TryParse(Normalize(firstFields[0]), out _))
+                {
+                    startIndex = 1;
+                }
+            }
+
+            int tempCount = replaceMode ? 0 : carsCount;
+            int tempNextId = replaceMode ? 1 : nextId;
+
+            int[] tempIds = new int[capacity];
+            string[] tempVins = new string[capacity];
+            string[] tempBrands = new string[capacity];
+            int[] tempModelCodes = new int[capacity];
+            int[] tempYears = new int[capacity];
+            int[] tempMileages = new int[capacity];
+            string[] tempColors = new string[capacity];
+            double[] tempPrices = new double[capacity];
+            bool[] tempIsSold = new bool[capacity];
+
+            for (int i = 0; i < tempCount; i++)
+            {
+                tempIds[i] = ids[i];
+                tempVins[i] = vins[i];
+                tempBrands[i] = brands[i];
+                tempModelCodes[i] = modelCodes[i];
+                tempYears[i] = years[i];
+                tempMileages[i] = mileages[i];
+                tempColors[i] = colors[i];
+                tempPrices[i] = prices[i];
+                tempIsSold[i] = isSold[i];
+            }
+
+            int readDataLines = 0;
+            int acceptedCount = 0;
+            int rejectedCount = 0;
+            int maxId = replaceMode ? 0 : (tempNextId - 1);
+            string[] rejectReasons = new string[lines.Length];
+
+            for (int i = startIndex; i < lines.Length; i++)
+            {
+                string rawLine = lines[i];
+                if (rawLine.Trim().Length == 0)
+                {
+                    continue;
+                }
+
+                readDataLines++;
+                int lineNumber = i + 1;
+                string[] parts = SplitCsvLineSmart(rawLine, CsvSeparator);
+
+                int id;
+                string vin;
+                string brand;
+                int modelCode;
+                int year;
+                int mileage;
+                string color;
+                double price;
+                bool sold;
+
+                if (parts.Length == 10)
+                {
+                    if (!int.TryParse(Normalize(parts[0]), out id) || id <= 0)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: «{parts[0]}» не є коректним номером";
+                        continue;
+                    }
+
+                    vin = Normalize(parts[1]).ToUpper();
+                    brand = Normalize(parts[2]);
+                    string modelName = Normalize(parts[3]);
+                    bool hasCode = int.TryParse(Normalize(parts[4]), out int parsedCode);
+                    modelCode = EnsureModelCodeForImport(modelName, parsedCode, hasCode, dirIds, dirNames, dirActive, ref dirCount, ref nextDirId, dirCapacity);
+
+                    if (!LooksLikeVin(vin))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: некоректний VIN «{parts[1]}»";
+                        continue;
+                    }
+                    if (!LooksLikeName(brand))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: некоректна марка «{parts[2]}»";
+                        continue;
+                    }
+                    if (modelCode == -1)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: невідома модель «{parts[3]}»";
+                        continue;
+                    }
+                    if (!int.TryParse(Normalize(parts[5]), out year) || year < 1990 || year > 2026)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: рік «{parts[5]}» поза діапазоном 1990..2026";
+                        continue;
+                    }
+                    if (!int.TryParse(Normalize(parts[6]), out mileage) || mileage < 0 || mileage > 1000)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: пробіг «{parts[6]}» поза діапазоном 0..1000";
+                        continue;
+                    }
+                    color = Normalize(parts[7]);
+                    if (!LooksLikeName(color))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: некоректний колір «{parts[7]}»";
+                        continue;
+                    }
+                    if (!double.TryParse(Normalize(parts[8]), NumberStyles.Float, CultureInfo.InvariantCulture, out price) || price < 1 || price > 500)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: ціна «{parts[8]}» не є коректним числом (1..500)";
+                        continue;
+                    }
+                    if (!TryParseBoolCsv(parts[9], out sold))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: статус «{parts[9]}» не є булевим значенням";
+                        continue;
+                    }
+                }
+                else if (parts.Length == 9)
+                {
+                    if (!int.TryParse(Normalize(parts[0]), out id) || id <= 0)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: «{parts[0]}» не є коректним номером";
+                        continue;
+                    }
+                    vin = Normalize(parts[1]).ToUpper();
+                    brand = Normalize(parts[2]);
+                    if (!LooksLikeVin(vin))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: некоректний VIN «{parts[1]}»";
+                        continue;
+                    }
+                    if (!LooksLikeName(brand))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: некоректна марка «{parts[2]}»";
+                        continue;
+                    }
+                    if (!int.TryParse(Normalize(parts[3]), out modelCode) || FindModelIndexById(dirIds, dirCount, modelCode) == -1)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: код моделі «{parts[3]}» відсутній у довіднику";
+                        continue;
+                    }
+                    if (!int.TryParse(Normalize(parts[4]), out year) || year < 1990 || year > 2026)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: рік «{parts[4]}» поза діапазоном 1990..2026";
+                        continue;
+                    }
+                    if (!int.TryParse(Normalize(parts[5]), out mileage) || mileage < 0 || mileage > 1000)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: пробіг «{parts[5]}» поза діапазоном 0..1000";
+                        continue;
+                    }
+                    color = Normalize(parts[6]);
+                    if (!LooksLikeName(color))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: некоректний колір «{parts[6]}»";
+                        continue;
+                    }
+                    if (!double.TryParse(Normalize(parts[7]), NumberStyles.Float, CultureInfo.InvariantCulture, out price) || price < 1 || price > 500)
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: ціна «{parts[7]}» не є коректним числом (1..500)";
+                        continue;
+                    }
+                    if (!TryParseBoolCsv(parts[8], out sold))
+                    {
+                        rejectReasons[rejectedCount++] = $"рядок {lineNumber}: статус «{parts[8]}» не є булевим значенням";
+                        continue;
+                    }
+                }
+                else
+                {
+                    rejectReasons[rejectedCount++] = $"рядок {lineNumber}: полів {parts.Length} замість очікуваних";
+                    continue;
+                }
+
+                if (HasDuplicateVin(tempVins, tempCount, vin))
+                {
+                    rejectReasons[rejectedCount++] = $"рядок {lineNumber}: дублікат VIN «{vin}»";
+                    continue;
+                }
+
+                if (tempCount >= capacity)
+                {
+                    rejectReasons[rejectedCount++] = $"рядок {lineNumber}: перевищено місткість сховища ({capacity})";
+                    continue;
+                }
+
+                tempIds[tempCount] = id;
+                tempVins[tempCount] = vin;
+                tempBrands[tempCount] = brand;
+                tempModelCodes[tempCount] = modelCode;
+                tempYears[tempCount] = year;
+                tempMileages[tempCount] = mileage;
+                tempColors[tempCount] = color;
+                tempPrices[tempCount] = price;
+                tempIsSold[tempCount] = sold;
+                tempCount++;
+                acceptedCount++;
+
+                if (id > maxId)
+                {
+                    maxId = id;
+                }
+            }
+
+            for (int i = 0; i < tempCount; i++)
+            {
+                ids[i] = tempIds[i];
+                vins[i] = tempVins[i];
+                brands[i] = tempBrands[i];
+                modelCodes[i] = tempModelCodes[i];
+                years[i] = tempYears[i];
+                mileages[i] = tempMileages[i];
+                colors[i] = tempColors[i];
+                prices[i] = tempPrices[i];
+                isSold[i] = tempIsSold[i];
+            }
+
+            carsCount = tempCount;
+            nextId = maxId + 1;
+
+            Console.WriteLine("ЗВІТ ПРО ІМПОРТ З CSV");
+            Console.WriteLine($"Режим імпорту: {(replaceMode ? "заміна сховища" : "додавання до наявних")}");
+            Console.WriteLine($"Прочитано рядків даних: {readDataLines}");
+            Console.WriteLine($"Прийнято: {acceptedCount}");
+            Console.WriteLine($"Відкинуто: {rejectedCount}");
+            for (int i = 0; i < rejectedCount; i++)
+            {
+                Console.WriteLine($"  - {rejectReasons[i]}");
+            }
+
+            return acceptedCount > 0 || replaceMode;
         }
 
         static void ExportCsv(
@@ -1370,6 +1772,10 @@ namespace CarShowroom_Okogrib
                 Console.WriteLine("29. Самоперевірка збереження й завантаження (ЛР 15)");
             }
             Console.WriteLine("30. Експорт записів у CSV (records.csv)");
+            if (isAdmin)
+            {
+                Console.WriteLine("31. Імпорт записів із CSV (records.csv)");
+            }
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
