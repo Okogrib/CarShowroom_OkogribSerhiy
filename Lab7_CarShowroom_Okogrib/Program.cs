@@ -8,6 +8,7 @@ namespace CarShowroom_Okogrib
     internal class Program
     {
         const string CsvSeparator = ";";
+
         static string Escape(string value)
         {
             if (value == null)
@@ -27,6 +28,7 @@ namespace CarShowroom_Okogrib
 
             return "\"" + value.Replace("\"", "\"\"") + "\"";
         }
+
         static void Main(string[] args)
         {
             Console.OutputEncoding = Encoding.UTF8;
@@ -72,6 +74,7 @@ namespace CarShowroom_Okogrib
 
             Console.WriteLine($"Каталог файлів даних: {AppContext.BaseDirectory}");
             Console.WriteLine($"Шлях до файлу записів: {PathTo("records.txt")}");
+            Console.WriteLine($"Шлях до CSV-файлу: {PathTo("records.csv")}");
             Console.WriteLine();
 
             if (!LoadModelDirectory(modelDirIds, modelDirNames, modelDirActive, ref modelDirCount, ref nextModelDirId, ModelDirCapacity))
@@ -320,6 +323,10 @@ namespace CarShowroom_Okogrib
                         RunPersistenceSelfTest(currentRole);
                         Pause();
                         break;
+                    case "30":
+                        ExportCsv(ids, vins, brands, modelCodes, years, mileages, colors, prices, isSold, carsCount, modelDirIds, modelDirNames, modelDirCount);
+                        Pause();
+                        break;
                     case "0":
                         if (dirty)
                         {
@@ -339,6 +346,46 @@ namespace CarShowroom_Okogrib
                         break;
                     default: Console.WriteLine("Помилка: такого пункту меню не існує. Спробуйте ще раз."); Pause(); break;
                 }
+            }
+        }
+
+        static void ExportCsv(
+            int[] ids, string[] vins, string[] brands, int[] modelCodes,
+            int[] years, int[] mileages, string[] colors, double[] prices, bool[] isSold,
+            int carsCount, int[] dirIds, string[] dirNames, int dirCount)
+        {
+            string path = PathTo("records.csv");
+            string[] lines = new string[carsCount + 1];
+
+            lines[0] = string.Join(CsvSeparator,
+                "Номер", "VIN", "Марка", "Модель", "КодМоделі", "Рік", "Пробіг", "Колір", "Ціна", "Статус");
+
+            for (int i = 0; i < carsCount; i++)
+            {
+                string modelName = ModelNameById(dirIds, dirNames, dirCount, modelCodes[i]);
+                lines[i + 1] = string.Join(CsvSeparator,
+                    ids[i].ToString(),
+                    Escape(vins[i]),
+                    Escape(brands[i]),
+                    Escape(modelName),
+                    modelCodes[i].ToString(),
+                    years[i].ToString(),
+                    mileages[i].ToString(),
+                    Escape(colors[i]),
+                    prices[i].ToString("F2", CultureInfo.InvariantCulture),
+                    isSold[i] ? "1" : "0");
+            }
+
+            try
+            {
+                File.WriteAllLines(path, lines, Encoding.UTF8);
+                Console.WriteLine($"Вивантажено записів у CSV: {carsCount}");
+                Console.WriteLine($"Файл: {path}");
+            }
+            catch (IOException e)
+            {
+                Console.WriteLine($"Не вдалося записати CSV-файл: {e.Message}");
+                Console.WriteLine("Можливо, файл records.csv відкритий в Excel або іншій програмі.");
             }
         }
 
@@ -836,7 +883,6 @@ namespace CarShowroom_Okogrib
             Console.WriteLine($"2. Рядок авто (9 полів): {carLine}");
             Console.WriteLine($"3. Рядок довідника (3 поля): {dirLine}");
             Console.WriteLine($"4. Рядок користувача (6 полів): {userLine}");
-            Console.WriteLine($"5. Захист від ';' у назві: LooksLikeName(\"BMW;Test\") = {LooksLikeName("BMW;Test")}");
         }
 
         static bool ChangePassword(string[] logins, int[] passwordHashes, int currentUserIndex)
@@ -1323,6 +1369,7 @@ namespace CarShowroom_Okogrib
             {
                 Console.WriteLine("29. Самоперевірка збереження й завантаження (ЛР 15)");
             }
+            Console.WriteLine("30. Експорт записів у CSV (records.csv)");
             Console.WriteLine("0. Вихід із програми");
             Console.Write("Оберіть пункт меню: ");
         }
